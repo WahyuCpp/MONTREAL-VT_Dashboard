@@ -12,8 +12,6 @@ from config.signal_processing_config import (
     DEFAULT_WINDOW_SIZE,
     DEFAULT_FFT_WINDOW,
     DISPLAY_BUFFER_SIZE,
-    BEARING_CONFIG,
-    ELECTRICAL_CONFIG,
     FAULT_FREQUENCY_CONFIG,
 )
 from config.database_config import DATABASE_BATCH_SIZE
@@ -25,6 +23,8 @@ from src.signal_processing.bearing_frequency import (
     calculate_electrical_frequencies,
 )
 from src.signal_processing.fault_frequency import analyze_fault_frequencies
+from src.signal_processing.bearing_envelope_analysis import analyze_bearing_envelope
+from src.condition_monitoring.machine_config_manager import MachineConfigManager
 from src.condition_monitoring.threshold_monitor import MachineStateManager
 from src.database.repository import ReadingRepository
 from src.ml.predict import FaultPredictor
@@ -54,10 +54,15 @@ class MonitoringService:
         self.buf_rpm = deque(maxlen=self.max_buffer_size)
         self.buf_fault_label = deque(maxlen=self.max_buffer_size)
 
+        self.total_samples_ingested = 0
+
         # Configurable DSP settings
         self.current_window_size = DEFAULT_WINDOW_SIZE
         self.current_fft_window = DEFAULT_FFT_WINDOW
         self.sampling_rate = 1500.0
+
+        # Machine configuration manager (motor and bearing settings)
+        self.config_manager = MachineConfigManager()
 
         # State machines & predictors
         self.state_manager = MachineStateManager()
@@ -75,6 +80,21 @@ class MonitoringService:
         self._last_process_time = 0.0
 
         logger.info("Initialized MonitoringService (buffer_size=%d)", self.max_buffer_size)
+
+    def reset_buffers(self) -> None:
+        """Clear all in-memory ring buffers when resetting or switching datasets."""
+        with self._lock:
+            self.buf_timestamps.clear()
+            self.buf_x.clear()
+            self.buf_y.clear()
+            self.buf_z.clear()
+            self.buf_current.clear()
+            self.buf_temp.clear()
+            self.buf_rpm.clear()
+            self.buf_fault_label.clear()
+            self.total_samples_ingested = 0
+            self._last_processed_packet = None
+        logger.info("MonitoringService buffers reset.")
 
     def set_window_size(self, size: int) -> int:
         """Update active window size (256, 512, 1024, or 2048)."""
@@ -111,6 +131,7 @@ class MonitoringService:
             rpm_val = sample.get("rpm")
             self.buf_rpm.append(float(rpm_val) if rpm_val is not None else 1450.0)
             self.buf_fault_label.append(str(sample.get("fault_label", "A")))
+            self.total_samples_ingested += 1
 
         # Push to asynchronous persistent DB queue
         try:
@@ -126,9 +147,9 @@ class MonitoringService:
     def process_latest(self) -> Dict[str, Any]:
         """Compute full signal-processing, condition monitoring, and ML metrics on latest window."""
         with self._lock:
-            x_arr = np.array(self.buf_x)
-            y_arr = np.array(self.buf_y)
-            z_arr = np.array(self.buf_z)
+            x_arr = np.array(self.buf_x, dtype=np.float64)
+            y_arr = np.array(self.buf_y, dtype=np.float64)
+            z_arr = np.array(self.buf_z, dtype=np.float64)
             curr_arr = list(self.buf_current)
             temp_arr = list(self.buf_temp)
             ts_arr = list(self.buf_timestamps)
@@ -137,16 +158,160 @@ class MonitoringService:
             window_size = self.current_window_size
             fft_win = self.current_fft_window
             fs = self.sampling_rate
+            total_ingested = self.total_samples_ingested
 
         n_samples = len(x_arr)
-        if n_samples < 16:
+
+        # Dynamic bearing and electrical parameters from active configuration
+        bearing_params = self.config_manager.get_bearing_config_for_dsp()
+        elec_cfg = {
+            "supply_frequency": self.config_manager.config.get("supply_frequency_hz", 50.0),
+            "number_of_poles": self.config_manager.config.get("number_of_poles", 4),
+        }
+
+        # Case 1: No samples ingested yet
+        if n_samples == 0:
+            latest_rpm = float(self.config_manager.config.get("rated_speed_rpm", 1450.0))
+            bearing_freqs = calculate_bearing_frequencies(latest_rpm, bearing_params)
+            electrical_freqs = calculate_electrical_frequencies(latest_rpm, elec_cfg)
             return {
                 "status": "Buffering",
-                "sample_count": n_samples,
+                "analysis_ready": False,
+                "has_measurements": False,
+                "sample_count": 0,
+                "total_samples": total_ingested,
                 "window_size": window_size,
                 "sampling_rate": fs,
+                "timestamp": "",
+                "latest_readings": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 9.81,
+                    "current": 0.0,
+                    "temperature": 0.0,
+                    "rpm": latest_rpm,
+                    "true_label": "A",
+                },
+                "rms": {
+                    "a_rms_x": 0.0,
+                    "a_rms_y": 0.0,
+                    "a_rms_z": 0.0,
+                    "a_rms_total": 0.0,
+                    "v_rms_x": 0.0,
+                    "v_rms_y": 0.0,
+                    "v_rms_z": 0.0,
+                    "v_rms_total": 0.0,
+                },
+                "waveform": {"timestamps": [], "x": [], "y": [], "z": []},
+                "fft": {"frequency": [], "magnitude_x": [], "magnitude_y": [], "magnitude_z": []},
+                "bearing_frequencies": bearing_freqs,
+                "electrical_frequencies": electrical_freqs,
+                "fault_analysis": {
+                    "status": "Buffering",
+                    "indications": [],
+                    "potential_faults": [],
+                    "disclaimer": "Buffering samples for FFT analysis.",
+                },
+                "bearing_envelope_analysis": {
+                    "status": "insufficient_data",
+                    "message": "Awaiting acceleration data.",
+                    "bearings": {},
+                    "overall_condition": "Insufficient Data",
+                },
+                "condition": {
+                    "machine_state": "STOPPED",
+                    "active_warnings": [],
+                    "is_alarm_active": False,
+                },
+                "ml_prediction": {
+                    "predicted_label": "N/A",
+                    "condition_name": "Buffering",
+                    "confidence": 0.0,
+                    "probabilities": {},
+                    "model_used": self.predictor.model_name,
+                },
             }
 
+        # Case 2: Startup buffering (1 <= n_samples < 16)
+        # Valid measurements are collected and returned for trends, while FFT/ML analyses remain in buffering state
+        latest_curr = round(float(curr_arr[-1]), 3) if curr_arr else 0.42
+        latest_temp = round(float(temp_arr[-1]), 1) if temp_arr else 43.2
+        latest_rpm = round(float(rpm_arr[-1]), 1) if rpm_arr else 1450.0
+        latest_ts = ts_arr[-1] if ts_arr else ""
+
+        bearing_freqs = calculate_bearing_frequencies(latest_rpm, bearing_params)
+        electrical_freqs = calculate_electrical_frequencies(latest_rpm, elec_cfg)
+
+        if n_samples < 16:
+            a_x = float(np.sqrt(np.mean(np.square(x_arr))))
+            a_y = float(np.sqrt(np.mean(np.square(y_arr))))
+            a_z = float(np.sqrt(np.mean(np.square(z_arr))))
+            a_tot = float(np.sqrt(a_x**2 + a_y**2 + a_z**2))
+
+            return {
+                "status": "Buffering",
+                "analysis_ready": False,
+                "has_measurements": True,
+                "sample_count": n_samples,
+                "total_samples": total_ingested,
+                "window_size": window_size,
+                "sampling_rate": fs,
+                "timestamp": latest_ts,
+                "latest_readings": {
+                    "x": round(float(x_arr[-1]), 4),
+                    "y": round(float(y_arr[-1]), 4),
+                    "z": round(float(z_arr[-1]), 4),
+                    "current": latest_curr,
+                    "temperature": latest_temp,
+                    "rpm": latest_rpm,
+                    "true_label": fault_arr[-1] if fault_arr else "A",
+                },
+                "rms": {
+                    "a_rms_x": round(a_x, 4),
+                    "a_rms_y": round(a_y, 4),
+                    "a_rms_z": round(a_z, 4),
+                    "a_rms_total": round(a_tot, 4),
+                    "v_rms_x": 0.0,
+                    "v_rms_y": 0.0,
+                    "v_rms_z": 0.0,
+                    "v_rms_total": 0.0,
+                },
+                "waveform": {
+                    "timestamps": list(ts_arr),
+                    "x": [round(float(v), 4) for v in x_arr],
+                    "y": [round(float(v), 4) for v in y_arr],
+                    "z": [round(float(v), 4) for v in z_arr],
+                },
+                "fft": {"frequency": [], "magnitude_x": [], "magnitude_y": [], "magnitude_z": []},
+                "bearing_frequencies": bearing_freqs,
+                "electrical_frequencies": electrical_freqs,
+                "fault_analysis": {
+                    "status": "Buffering",
+                    "indications": [],
+                    "potential_faults": [],
+                    "disclaimer": f"Collecting initial samples ({n_samples}/16) for spectral analysis.",
+                },
+                "bearing_envelope_analysis": {
+                    "status": "insufficient_data",
+                    "message": f"Buffering samples ({n_samples}/64) for envelope analysis.",
+                    "bearings": {},
+                    "overall_condition": "Insufficient Data",
+                },
+                "condition": {
+                    "machine_state": "STARTING",
+                    "active_warnings": [],
+                    "is_alarm_active": False,
+                },
+                "ml_prediction": {
+                    "predicted_label": "N/A",
+                    "condition_name": "Buffering",
+                    "confidence": 0.0,
+                    "probabilities": {},
+                    "model_used": self.predictor.model_name,
+                },
+            }
+
+        # Case 3: Sufficient samples for full analysis (n_samples >= 16)
         # 1. Window extraction
         win_x = get_window(x_arr, window_size)
         win_y = get_window(y_arr, window_size)
@@ -166,17 +331,21 @@ class MonitoringService:
             window_func=fft_win,
         )
 
-        # 4. Rotational, bearing, and electrical frequencies
-        latest_rpm = rpm_arr[-1] if rpm_arr else 1450.0
-        bearing_freqs = calculate_bearing_frequencies(latest_rpm, BEARING_CONFIG)
-        electrical_freqs = calculate_electrical_frequencies(latest_rpm, ELECTRICAL_CONFIG)
-
-        # 5. Fault-frequency matching
+        # 4. Existing rule-based fault-frequency matching (shaft harmonics & preliminary indications)
         fault_analysis = analyze_fault_frequencies(
             freqs=fft_data.get("frequency", []),
             magnitudes=fft_data.get("magnitude_x", []),
             bearing_info=bearing_freqs,
             electrical_info=electrical_freqs,
+            tolerance_percent=FAULT_FREQUENCY_CONFIG.get("frequency_tolerance_percent", 3.0),
+        )
+
+        # 5. NEW: Bearing fault frequency analysis using envelope analysis (Hilbert demodulation)
+        envelope_analysis = analyze_bearing_envelope(
+            acceleration_signal=win_x,
+            sampling_rate=fs,
+            bearing_frequencies=bearing_freqs,
+            shaft_frequency=bearing_freqs.get("fr"),
             tolerance_percent=FAULT_FREQUENCY_CONFIG.get("frequency_tolerance_percent", 3.0),
         )
 
@@ -192,12 +361,16 @@ class MonitoringService:
         ml_prediction = self.predictor.predict_window(win_x, win_y, win_z)
 
         # Construct payload with decimated time-domain signals for smooth web rendering
-        # Limit transmitted waveform points to max 512 for responsive client rendering
         display_pts = min(len(win_x), 512)
         step = max(1, len(win_x) // display_pts)
 
         packet = {
-            "timestamp": ts_arr[-1] if ts_arr else "",
+            "status": "Ready",
+            "analysis_ready": True,
+            "has_measurements": True,
+            "sample_count": n_samples,
+            "total_samples": total_ingested,
+            "timestamp": latest_ts,
             "sampling_rate": fs,
             "window_size": window_size,
             "frequency_resolution": round(fs / window_size, 4),
@@ -208,9 +381,9 @@ class MonitoringService:
                 "x": round(float(win_x[-1]), 4),
                 "y": round(float(win_y[-1]), 4),
                 "z": round(float(win_z[-1]), 4),
-                "current": round(float(curr_arr[-1]), 3) if curr_arr else 0.0,
-                "temperature": round(float(temp_arr[-1]), 1) if temp_arr else 0.0,
-                "rpm": round(float(latest_rpm), 1),
+                "current": latest_curr,
+                "temperature": latest_temp,
+                "rpm": latest_rpm,
                 "true_label": fault_arr[-1] if fault_arr else "A",
             },
             # RMS
@@ -236,6 +409,7 @@ class MonitoringService:
             "bearing_frequencies": bearing_freqs,
             "electrical_frequencies": electrical_freqs,
             "fault_analysis": fault_analysis,
+            "bearing_envelope_analysis": envelope_analysis,
             "condition": condition_eval,
             "ml_prediction": ml_prediction,
         }
@@ -250,14 +424,12 @@ class MonitoringService:
 
         while self._db_worker_running:
             try:
-                # Wait for items with short timeout
                 item = self.db_queue.get(timeout=0.2)
                 batch.append(item)
             except queue.Empty:
                 pass
 
             now = time.time()
-            # Flush batch if batch size reached or timeout exceeded with data
             if len(batch) >= DATABASE_BATCH_SIZE or (batch and (now - last_flush) > 1.0):
                 try:
                     self.db_repo.insert_batch(batch)
@@ -271,4 +443,3 @@ class MonitoringService:
         self._db_worker_running = False
         if self._db_thread.is_alive():
             self._db_thread.join(timeout=1.0)
-

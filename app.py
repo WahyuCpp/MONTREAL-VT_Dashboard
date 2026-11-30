@@ -71,7 +71,7 @@ async def page_dashboard(request: Request):
     return templates.TemplateResponse(
         request=request,
         name="dashboard.html",
-        context={"active_page": "dashboard", "machine": MACHINE_CONFIG},
+        context={"active_page": "dashboard", "machine": monitoring_service.config_manager.config},
     )
 
 
@@ -80,7 +80,7 @@ async def page_database(request: Request):
     return templates.TemplateResponse(
         request=request,
         name="database.html",
-        context={"active_page": "database", "machine": MACHINE_CONFIG},
+        context={"active_page": "database", "machine": monitoring_service.config_manager.config},
     )
 
 
@@ -89,7 +89,7 @@ async def page_datasets(request: Request):
     return templates.TemplateResponse(
         request=request,
         name="datasets.html",
-        context={"active_page": "datasets", "machine": MACHINE_CONFIG},
+        context={"active_page": "datasets", "machine": monitoring_service.config_manager.config},
     )
 
 
@@ -98,7 +98,7 @@ async def page_models(request: Request):
     return templates.TemplateResponse(
         request=request,
         name="models.html",
-        context={"active_page": "models", "machine": MACHINE_CONFIG},
+        context={"active_page": "models", "machine": monitoring_service.config_manager.config},
     )
 
 
@@ -127,7 +127,8 @@ async def get_system_status():
     """Return comprehensive system health and configuration status."""
     return {
         "demo_mode": DEMO_MODE,
-        "machine": MACHINE_CONFIG,
+        "machine": monitoring_service.config_manager.config,
+        "machine_frequencies": monitoring_service.config_manager.calculate_frequencies(),
         "database": get_db_status(),
         "replay": replay_service.get_status(),
         "dsp": {
@@ -137,6 +138,45 @@ async def get_system_status():
             "active_ml_model": monitoring_service.predictor.model_name,
         },
     }
+
+
+@app.get("/api/config/machine")
+async def get_machine_config():
+    """Retrieve active motor and bearing configuration with derived characteristic frequencies."""
+    return {
+        "config": monitoring_service.config_manager.config,
+        "calculations": monitoring_service.config_manager.calculate_frequencies(),
+    }
+
+
+@app.post("/api/config/machine")
+async def update_machine_config(request: Request):
+    """Validate, apply, and persist updated motor and bearing configuration."""
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON payload.")
+
+    success, result = monitoring_service.config_manager.update_config(body)
+    if not success:
+        raise HTTPException(status_code=400, detail=result)
+    return {"success": True, **result}
+
+
+@app.post("/api/config/machine/calculate")
+async def preview_machine_calculations(request: Request):
+    """Calculate and preview derived frequencies for proposed configuration without persisting."""
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON payload.")
+
+    valid, errors = monitoring_service.config_manager.validate_config(body)
+    if not valid:
+        return {"valid": False, "errors": errors}
+
+    calcs = monitoring_service.config_manager.calculate_frequencies(body)
+    return {"valid": True, "calculations": calcs}
 
 
 @app.get("/api/data/latest")

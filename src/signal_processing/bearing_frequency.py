@@ -39,23 +39,49 @@ def calculate_bearing_frequencies(
         }
 
     cfg = bearing_params or BEARING_CONFIG
+    fr = float(rpm / 60.0)
+
+    # Check for manual frequency overrides
+    if cfg.get("use_manual_frequencies"):
+        bpfo = cfg.get("manual_bpfo", cfg.get("bpfo"))
+        bpfi = cfg.get("manual_bpfi", cfg.get("bpfi"))
+        bsf = cfg.get("manual_bsf", cfg.get("bsf"))
+        ftf = cfg.get("manual_ftf", cfg.get("ftf"))
+        return {
+            "status": "Manual Override",
+            "fr": round(fr, 2),
+            "bpfo": round(float(bpfo), 2) if bpfo is not None else None,
+            "bpfi": round(float(bpfi), 2) if bpfi is not None else None,
+            "bsf": round(float(bsf), 2) if bsf is not None else None,
+            "ftf": round(float(ftf), 2) if ftf is not None else None,
+            "harmonics": {
+                "1x": round(fr, 2),
+                "2x": round(2.0 * fr, 2),
+                "3x": round(3.0 * fr, 2),
+                "2x_bpfo": round(2.0 * float(bpfo), 2) if bpfo is not None else None,
+                "2x_bpfi": round(2.0 * float(bpfi), 2) if bpfi is not None else None,
+            },
+            "model": cfg.get("model", "Custom Bearing"),
+            "is_manual_override": True,
+            "note": "Manual characteristic frequency overrides applied.",
+        }
+
     Nb = cfg.get("number_of_rolling_elements")
     Bd = cfg.get("ball_diameter")
     Pd = cfg.get("pitch_diameter")
     theta_deg = cfg.get("contact_angle_deg", 0.0)
 
-    if not all([Nb, Bd, Pd]) or Pd <= 0 or Bd <= 0:
+    if not all([Nb, Bd, Pd]) or Pd <= 0 or Bd <= 0 or Bd >= Pd or Nb < 1 or theta_deg < 0 or theta_deg >= 90:
         return {
             "status": "Unavailable — valid bearing geometry parameters required",
-            "fr": round(rpm / 60.0, 2),
+            "fr": round(fr, 2),
             "bpfo": None,
             "bpfi": None,
             "bsf": None,
             "ftf": None,
-            "note": "Bearing parameters incomplete.",
+            "note": "Bearing parameters incomplete or physically invalid (requires Pd > Bd > 0, Nb >= 1, 0 <= theta < 90).",
         }
 
-    fr = float(rpm / 60.0)
     theta = np.deg2rad(theta_deg)
     gamma = (Bd / Pd) * np.cos(theta)
 
@@ -79,6 +105,7 @@ def calculate_bearing_frequencies(
             "2x_bpfi": round(2.0 * bpfi, 2),
         },
         "model": cfg.get("model", "Custom Bearing"),
+        "is_manual_override": False,
         "note": "Calculated theoretical characteristic frequencies based on kinematic equations.",
     }
 
@@ -134,4 +161,3 @@ def calculate_electrical_frequencies(
         "pole_pass_frequency": round(pole_pass_freq, 2),
         "note": "Theoretical electrical induction-motor calculations.",
     }
-

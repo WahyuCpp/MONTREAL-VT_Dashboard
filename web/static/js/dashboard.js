@@ -1,6 +1,7 @@
 /**
  * MONTREAL-VT Dashboard Real-Time Visualizer
  * Plotly.js + WebSocket Client
+ * Signal Processing, Machine & Bearing Parameter Configuration, and Envelope Analysis
  */
 
 // Plotly layout configuration with dark engineering palette
@@ -25,6 +26,16 @@ const historyTemp = [];
 let isPaused = false;
 let ws = null;
 let reconnectTimer = null;
+let lastIngestedTimestamp = null;
+let lastIngestedIndex = -1;
+
+// Helper to safely format numbers without throwing TypeErrors
+function safeFixed(val, digits = 2, fallback = '0.00') {
+    if (val === null || val === undefined || isNaN(val) || !isFinite(val)) {
+        return fallback;
+    }
+    return Number(val).toFixed(digits);
+}
 
 // Initialize Plotly Charts
 function initPlots() {
@@ -35,7 +46,7 @@ function initPlots() {
 
     const layoutTime = {
         ...darkLayoutBase,
-        xaxis: { ...darkLayoutBase.xaxis, title: { text: 'Time (s)', font: { size: 10 } } },
+        xaxis: { ...darkLayoutBase.xaxis, title: { text: 'Time (ms)', font: { size: 10 } } },
         yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Acceleration (m/s²)', font: { size: 10 } } }
     };
     Plotly.newPlot('plotTimeDomain', [traceX, traceY, traceZ], layoutTime, { responsive: true, displayModeBar: false });
@@ -56,8 +67,10 @@ function initPlots() {
     const traceSev = { x: [], y: [], name: 'RMS Total', mode: 'lines+markers', line: { color: '#38bdf8', width: 2 } };
     const layoutSev = {
         ...darkLayoutBase,
-        margin: { l: 40, r: 15, t: 15, b: 25 },
+        margin: { l: 45, r: 15, t: 15, b: 30 },
         showlegend: false,
+        xaxis: { ...darkLayoutBase.xaxis, title: { text: 'Time', font: { size: 10 } }, type: 'category', nticks: 6 },
+        yaxis: { ...darkLayoutBase.yaxis, title: { text: 'RMS (m/s²)', font: { size: 10 } } },
         shapes: [
             { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 1.12, y1: 1.12, line: { color: '#22c55e', dash: 'dot', width: 1 } },
             { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 2.80, y1: 2.80, line: { color: '#f59e0b', dash: 'dot', width: 1 } },
@@ -70,8 +83,10 @@ function initPlots() {
     const traceCurr = { x: [], y: [], name: 'Current', mode: 'lines', line: { color: '#fbbf24', width: 2 } };
     const layoutCurr = {
         ...darkLayoutBase,
-        margin: { l: 40, r: 15, t: 15, b: 25 },
+        margin: { l: 45, r: 15, t: 15, b: 30 },
         showlegend: false,
+        xaxis: { ...darkLayoutBase.xaxis, title: { text: 'Time', font: { size: 10 } }, type: 'category', nticks: 6 },
+        yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Current (A)', font: { size: 10 } } },
         shapes: [
             { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 0.5, y1: 0.5, line: { color: '#ef4444', dash: 'dot', width: 1 } }
         ]
@@ -82,8 +97,10 @@ function initPlots() {
     const traceTemp = { x: [], y: [], name: 'Temp', mode: 'lines', line: { color: '#f87171', width: 2 } };
     const layoutTemp = {
         ...darkLayoutBase,
-        margin: { l: 40, r: 15, t: 15, b: 25 },
+        margin: { l: 45, r: 15, t: 15, b: 30 },
         showlegend: false,
+        xaxis: { ...darkLayoutBase.xaxis, title: { text: 'Time', font: { size: 10 } }, type: 'category', nticks: 6 },
+        yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Temp (°C)', font: { size: 10 } } },
         shapes: [
             { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 70.0, y1: 70.0, line: { color: '#ef4444', dash: 'dot', width: 1 } }
         ]
@@ -137,9 +154,8 @@ function scheduleReconnect() {
     if (!reconnectTimer) {
         reconnectTimer = setInterval(() => {
             connectWebSocket();
-            // Fallback REST polling while disconnected
             fetchLatestData();
-        }, 1000);
+        }, 1500);
     }
 }
 
@@ -159,19 +175,21 @@ async function fetchLatestData() {
 
 // Update UI with Data Packet
 function handleDataPacket(data) {
-    if (!data || data.status === 'Buffering') return;
+    if (!data) return;
 
-    // 1. Update KPI Values
+    // 1. Update KPI Values (independent of buffering vs analyzed state)
     const lr = data.latest_readings || {};
-    document.getElementById('valAccX').innerText = (lr.x !== undefined) ? lr.x.toFixed(3) : '0.00';
-    document.getElementById('valAccY').innerText = (lr.y !== undefined) ? lr.y.toFixed(3) : '0.00';
-    document.getElementById('valAccZ').innerText = (lr.z !== undefined) ? lr.z.toFixed(3) : '9.81';
+    document.getElementById('valAccX').innerText = safeFixed(lr.x, 3, '0.00');
+    document.getElementById('valAccY').innerText = safeFixed(lr.y, 3, '0.00');
+    document.getElementById('valAccZ').innerText = safeFixed(lr.z, 3, '9.81');
 
     const rms = data.rms || {};
-    const totalRms = rms.a_rms_total !== undefined ? rms.a_rms_total : 0.0;
-    document.getElementById('valRmsTotal').innerText = totalRms.toFixed(3);
+    const aRmsTot = (rms.a_rms_total !== undefined && rms.a_rms_total !== null && !isNaN(rms.a_rms_total))
+        ? Number(rms.a_rms_total)
+        : 0.0;
+    document.getElementById('valRmsTotal').innerText = safeFixed(aRmsTot, 3, '0.00');
 
-    // Vibration Severity
+    // Vibration Severity Indicator
     const cond = data.condition || {};
     const vibEval = cond.vibration_eval || {};
     const sevBadge = document.getElementById('severityBadge');
@@ -182,18 +200,18 @@ function handleDataPacket(data) {
         sevBadge.style.borderColor = vibEval.color;
     }
 
-    // Current & Temp
-    const currVal = (lr.current !== undefined) ? lr.current : 0.42;
-    document.getElementById('valCurrent').innerText = currVal.toFixed(2);
-    document.getElementById('valCurrentRms').innerText = (rms.a_rms_x !== undefined) ? currVal.toFixed(2) : '0.42';
+    // Current & Temperature
+    const currVal = (lr.current !== undefined && lr.current !== null && !isNaN(lr.current)) ? Number(lr.current) : 0.42;
+    document.getElementById('valCurrent').innerText = safeFixed(currVal, 2, '0.42');
+    document.getElementById('valCurrentRms').innerText = safeFixed(currVal, 2, '0.42');
 
-    const tempVal = (lr.temperature !== undefined) ? lr.temperature : 43.2;
-    document.getElementById('valTemp').innerText = tempVal.toFixed(1);
+    const tempVal = (lr.temperature !== undefined && lr.temperature !== null && !isNaN(lr.temperature)) ? Number(lr.temperature) : 43.2;
+    document.getElementById('valTemp').innerText = safeFixed(tempVal, 1, '43.2');
 
-    // RPM & 1x
-    const rpmVal = (lr.rpm !== undefined) ? lr.rpm : 1450;
+    // RPM & 1X Shaft Frequency
+    const rpmVal = (lr.rpm !== undefined && lr.rpm !== null && !isNaN(lr.rpm)) ? Number(lr.rpm) : 1450.0;
     document.getElementById('valRpm').innerText = Math.round(rpmVal);
-    document.getElementById('valShaftFreq').innerText = (rpmVal / 60.0).toFixed(2);
+    document.getElementById('valShaftFreq').innerText = safeFixed(rpmVal / 60.0, 2, '24.17');
 
     // Header Badges
     const navFsBadge = document.getElementById('navFsBadge');
@@ -219,34 +237,43 @@ function handleDataPacket(data) {
     }
     const fftInfo = document.getElementById('fftInfo');
     if (fftInfo) {
-        fftInfo.innerText = `Δf: ${data.frequency_resolution || 1.46} Hz | Nyquist: ${data.nyquist_frequency || 750} Hz | Window: ${data.fft_window_function || 'Hann'}`;
+        if (data.status === 'Buffering') {
+            fftInfo.innerText = `Buffering: ${data.sample_count || 0}/16 samples collected...`;
+        } else {
+            fftInfo.innerText = `Δf: ${data.frequency_resolution || 1.46} Hz | Nyquist: ${data.nyquist_frequency || 750} Hz | Window: ${data.fft_window_function || 'Hann'}`;
+        }
     }
 
     // 2. ML Prediction Badge
     const ml = data.ml_prediction || {};
     const mlBadge = document.getElementById('mlPredictionBadge');
     if (mlBadge) {
-        const condName = ml.condition_name || 'Normal';
+        const condName = ml.condition_name || (data.status === 'Buffering' ? 'Buffering' : 'Healthy');
         const predCode = ml.predicted_label || 'A';
         mlBadge.innerText = `${condName} (${predCode})`;
         if (predCode === 'A' || condName.toLowerCase() === 'healthy') {
             mlBadge.className = 'badge-custom badge-healthy';
+        } else if (condName === 'Buffering') {
+            mlBadge.className = 'badge-custom badge-info';
         } else {
             mlBadge.className = 'badge-custom badge-warning';
         }
     }
-    document.getElementById('mlConfidence').innerText = `${((ml.confidence || 0.95) * 100).toFixed(1)}%`;
+    document.getElementById('mlConfidence').innerText = `${safeFixed((ml.confidence || 0.95) * 100, 1, '95.0')}%`;
     document.getElementById('activeModelLabel').innerText = (ml.model_used || 'KNN').toUpperCase();
 
     // ML Probabilities breakdown bars
     renderMLProbabilities(ml.probabilities || {});
 
-    // 3. Update Plots
-    updatePlots(data, totalRms, currVal, tempVal);
+    // 3. Update Plots (Oscilloscope, FFT, and Rolling Trends)
+    updatePlots(data, aRmsTot, currVal, tempVal);
 
-    // 4. Update Diagnostic Tables
+    // 4. Update Characteristic Frequencies & Rule-Based Faults
     updateCharacteristicFrequencies(data.bearing_frequencies, data.electrical_frequencies);
     updatePotentialFaults(data.fault_analysis);
+
+    // 5. Update Bearing Envelope Analysis Panel (Hilbert Demodulation)
+    updateBearingEnvelopeAnalysis(data.bearing_envelope_analysis);
 }
 
 // Render ML class probabilities
@@ -254,7 +281,7 @@ function renderMLProbabilities(probs) {
     const container = document.getElementById('mlProbBars');
     if (!container) return;
 
-    const entries = Object.entries(probs);
+    const entries = Object.entries(probs || {});
     if (entries.length === 0) {
         container.innerHTML = '<div class="small text-muted">Awaiting probability estimates...</div>';
         return;
@@ -262,7 +289,7 @@ function renderMLProbabilities(probs) {
 
     let html = '';
     for (const [cls, prob] of entries) {
-        const pct = Math.round(prob * 100);
+        const pct = Math.round((Number(prob) || 0) * 100);
         const color = cls.toLowerCase() === 'healthy' ? '#22c55e' : '#f59e0b';
         html += `
             <div class="mb-1">
@@ -284,110 +311,159 @@ function updatePlots(data, totalRms, currVal, tempVal) {
     const wf = data.waveform || {};
     const fft = data.fft || {};
 
-    const showX = document.getElementById('axisXToggle').checked;
-    const showY = document.getElementById('axisYToggle').checked;
-    const showZ = document.getElementById('axisZToggle').checked;
+    const showX = document.getElementById('axisXToggle') ? document.getElementById('axisXToggle').checked : true;
+    const showY = document.getElementById('axisYToggle') ? document.getElementById('axisYToggle').checked : true;
+    const showZ = document.getElementById('axisZToggle') ? document.getElementById('axisZToggle').checked : true;
 
-    // Time indices (0 to N-1) converted to milliseconds
-    const fs = data.sampling_rate || 1500;
-    const dtMs = 1000.0 / fs;
-    const timeX = (wf.x || []).map((_, i) => (i * dtMs).toFixed(1));
+    // 1. Time-Domain oscilloscope update
+    if (wf.x && wf.x.length > 0) {
+        const fs = data.sampling_rate || 1500;
+        const dtMs = 1000.0 / fs;
+        const timeX = (wf.x || []).map((_, i) => (i * dtMs).toFixed(1));
 
-    // 1. Time-Domain update
-    Plotly.react('plotTimeDomain', [
-        { x: timeX, y: showX ? (wf.x || []) : [], name: 'Acc X', mode: 'lines', line: { color: '#38bdf8', width: 1.2 }, visible: showX },
-        { x: timeX, y: showY ? (wf.y || []) : [], name: 'Acc Y', mode: 'lines', line: { color: '#4ade80', width: 1.2 }, visible: showY },
-        { x: timeX, y: showZ ? (wf.z || []) : [], name: 'Acc Z', mode: 'lines', line: { color: '#f43f5e', width: 1.2 }, visible: showZ }
-    ], {
-        ...darkLayoutBase,
-        xaxis: { ...darkLayoutBase.xaxis, title: { text: 'Time (ms)', font: { size: 10 } } },
-        yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Acceleration (m/s²)', font: { size: 10 } } }
-    }, { responsive: true, displayModeBar: false });
-
-    // 2. Frequency Spectrum update
-    Plotly.react('plotFFT', [
-        { x: fft.frequency || [], y: showX ? (fft.magnitude_x || []) : [], name: 'FFT X', mode: 'lines', line: { color: '#38bdf8', width: 1.2 }, visible: showX },
-        { x: fft.frequency || [], y: showY ? (fft.magnitude_y || []) : [], name: 'FFT Y', mode: 'lines', line: { color: '#4ade80', width: 1.2 }, visible: showY },
-        { x: fft.frequency || [], y: showZ ? (fft.magnitude_z || []) : [], name: 'FFT Z', mode: 'lines', line: { color: '#f43f5e', width: 1.2 }, visible: showZ }
-    ], {
-        ...darkLayoutBase,
-        xaxis: { ...darkLayoutBase.xaxis, range: [0, Math.min(500, (data.nyquist_frequency || 750))], title: { text: 'Frequency (Hz)', font: { size: 10 } } },
-        yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Amplitude (m/s²)', font: { size: 10 } } }
-    }, { responsive: true, displayModeBar: false });
-
-    // Append to rolling trend buffers
-    const nowStr = new Date().toLocaleTimeString();
-    historyTime.push(nowStr);
-    historyRms.push(totalRms);
-    historyCurrent.push(currVal);
-    historyTemp.push(tempVal);
-
-    if (historyTime.length > maxTrendPoints) {
-        historyTime.shift();
-        historyRms.shift();
-        historyCurrent.shift();
-        historyTemp.shift();
+        Plotly.react('plotTimeDomain', [
+            { x: timeX, y: showX ? (wf.x || []) : [], name: 'Acc X', mode: 'lines', line: { color: '#38bdf8', width: 1.2 }, visible: showX },
+            { x: timeX, y: showY ? (wf.y || []) : [], name: 'Acc Y', mode: 'lines', line: { color: '#4ade80', width: 1.2 }, visible: showY },
+            { x: timeX, y: showZ ? (wf.z || []) : [], name: 'Acc Z', mode: 'lines', line: { color: '#f43f5e', width: 1.2 }, visible: showZ }
+        ], {
+            ...darkLayoutBase,
+            xaxis: { ...darkLayoutBase.xaxis, title: { text: 'Time (ms)', font: { size: 10 } } },
+            yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Acceleration (m/s²)', font: { size: 10 } } }
+        }, { responsive: true, displayModeBar: false });
     }
 
-    // 3. Severity Trend
-    Plotly.react('plotSeverity', [
-        { x: historyTime, y: historyRms, name: 'RMS Total', mode: 'lines+markers', line: { color: '#38bdf8', width: 2 } }
-    ], {
-        ...darkLayoutBase,
-        margin: { l: 40, r: 15, t: 15, b: 25 },
-        showlegend: false,
-        shapes: [
-            { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 1.12, y1: 1.12, line: { color: '#22c55e', dash: 'dot', width: 1 } },
-            { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 2.80, y1: 2.80, line: { color: '#f59e0b', dash: 'dot', width: 1 } },
-            { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 4.50, y1: 4.50, line: { color: '#ef4444', dash: 'dot', width: 1 } },
-        ]
-    }, { responsive: true, displayModeBar: false });
+    // 2. Frequency Spectrum update
+    if (fft.frequency && fft.frequency.length > 0) {
+        Plotly.react('plotFFT', [
+            { x: fft.frequency || [], y: showX ? (fft.magnitude_x || []) : [], name: 'FFT X', mode: 'lines', line: { color: '#38bdf8', width: 1.2 }, visible: showX },
+            { x: fft.frequency || [], y: showY ? (fft.magnitude_y || []) : [], name: 'FFT Y', mode: 'lines', line: { color: '#4ade80', width: 1.2 }, visible: showY },
+            { x: fft.frequency || [], y: showZ ? (fft.magnitude_z || []) : [], name: 'FFT Z', mode: 'lines', line: { color: '#f43f5e', width: 1.2 }, visible: showZ }
+        ], {
+            ...darkLayoutBase,
+            xaxis: { ...darkLayoutBase.xaxis, range: [0, Math.min(500, (data.nyquist_frequency || 750))], title: { text: 'Frequency (Hz)', font: { size: 10 } } },
+            yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Amplitude (m/s²)', font: { size: 10 } } }
+        }, { responsive: true, displayModeBar: false });
+    }
 
-    // 4. Current Trend
-    Plotly.react('plotCurrent', [
-        { x: historyTime, y: historyCurrent, name: 'Current', mode: 'lines', line: { color: '#fbbf24', width: 2 } }
-    ], {
-        ...darkLayoutBase,
-        margin: { l: 40, r: 15, t: 15, b: 25 },
-        showlegend: false,
-        shapes: [
-            { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 0.5, y1: 0.5, line: { color: '#ef4444', dash: 'dot', width: 1 } }
-        ]
-    }, { responsive: true, displayModeBar: false });
+    // 3. Trend plots: Append measurement points only when new valid data arrives
+    const currentTs = data.timestamp || '';
+    const currentIndex = data.total_samples !== undefined ? data.total_samples : -1;
+    const isNewData = data.has_measurements && (currentTs !== lastIngestedTimestamp || currentIndex !== lastIngestedIndex);
 
-    // 5. Temperature Trend
-    Plotly.react('plotTemperature', [
-        { x: historyTime, y: historyTemp, name: 'Temp', mode: 'lines', line: { color: '#f87171', width: 2 } }
-    ], {
-        ...darkLayoutBase,
-        margin: { l: 40, r: 15, t: 15, b: 25 },
-        showlegend: false,
-        shapes: [
-            { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 70.0, y1: 70.0, line: { color: '#ef4444', dash: 'dot', width: 1 } }
-        ]
-    }, { responsive: true, displayModeBar: false });
+    if (isNewData && !isPaused) {
+        lastIngestedTimestamp = currentTs;
+        lastIngestedIndex = currentIndex;
+
+        // Clean time label (e.g. HH:MM:SS)
+        let timeLabel = '';
+        if (currentTs && currentTs.length >= 8) {
+            const parts = currentTs.split(' ');
+            timeLabel = parts[parts.length - 1].split('.')[0];
+        } else {
+            const d = new Date();
+            timeLabel = d.toTimeString().split(' ')[0];
+        }
+
+        historyTime.push(timeLabel);
+        historyRms.push(Number(totalRms));
+        historyCurrent.push(Number(currVal));
+        historyTemp.push(Number(tempVal));
+
+        if (historyTime.length > maxTrendPoints) {
+            historyTime.shift();
+            historyRms.shift();
+            historyCurrent.shift();
+            historyTemp.shift();
+        }
+
+        // Render Severity Trend
+        Plotly.react('plotSeverity', [
+            { x: historyTime.slice(), y: historyRms.slice(), name: 'RMS Total', mode: 'lines+markers', line: { color: '#38bdf8', width: 2 } }
+        ], {
+            ...darkLayoutBase,
+            margin: { l: 45, r: 15, t: 15, b: 30 },
+            showlegend: false,
+            xaxis: { ...darkLayoutBase.xaxis, title: { text: 'Time', font: { size: 10 } }, type: 'category', nticks: 6 },
+            yaxis: { ...darkLayoutBase.yaxis, title: { text: 'RMS (m/s²)', font: { size: 10 } } },
+            shapes: [
+                { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 1.12, y1: 1.12, line: { color: '#22c55e', dash: 'dot', width: 1 } },
+                { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 2.80, y1: 2.80, line: { color: '#f59e0b', dash: 'dot', width: 1 } },
+                { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 4.50, y1: 4.50, line: { color: '#ef4444', dash: 'dot', width: 1 } },
+            ]
+        }, { responsive: true, displayModeBar: false });
+
+        // Render Current Trend
+        Plotly.react('plotCurrent', [
+            { x: historyTime.slice(), y: historyCurrent.slice(), name: 'Current', mode: 'lines+markers', marker: { size: 3 }, line: { color: '#fbbf24', width: 2 } }
+        ], {
+            ...darkLayoutBase,
+            margin: { l: 45, r: 15, t: 15, b: 30 },
+            showlegend: false,
+            xaxis: { ...darkLayoutBase.xaxis, title: { text: 'Time', font: { size: 10 } }, type: 'category', nticks: 6 },
+            yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Current (A)', font: { size: 10 } } },
+            shapes: [
+                { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 0.5, y1: 0.5, line: { color: '#ef4444', dash: 'dot', width: 1 } }
+            ]
+        }, { responsive: true, displayModeBar: false });
+
+        // Render Temperature Trend
+        Plotly.react('plotTemperature', [
+            { x: historyTime.slice(), y: historyTemp.slice(), name: 'Temp', mode: 'lines+markers', marker: { size: 3 }, line: { color: '#f87171', width: 2 } }
+        ], {
+            ...darkLayoutBase,
+            margin: { l: 45, r: 15, t: 15, b: 30 },
+            showlegend: false,
+            xaxis: { ...darkLayoutBase.xaxis, title: { text: 'Time', font: { size: 10 } }, type: 'category', nticks: 6 },
+            yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Temp (°C)', font: { size: 10 } } },
+            shapes: [
+                { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 70.0, y1: 70.0, line: { color: '#ef4444', dash: 'dot', width: 1 } }
+            ]
+        }, { responsive: true, displayModeBar: false });
+    }
 }
 
 // Characteristic Frequencies Update
 function updateCharacteristicFrequencies(bf, ef) {
     if (!bf) return;
-    if (bf.fr !== undefined) document.getElementById('freq1x').innerText = bf.fr.toFixed(2);
-    if (bf.harmonics && bf.harmonics['2x'] !== undefined) document.getElementById('freq2x').innerText = bf.harmonics['2x'].toFixed(2);
-    if (bf.bpfo !== undefined) document.getElementById('freqBPFO').innerText = bf.bpfo ? bf.bpfo.toFixed(2) : 'N/A';
-    if (bf.bpfi !== undefined) document.getElementById('freqBPFI').innerText = bf.bpfi ? bf.bpfi.toFixed(2) : 'N/A';
-    if (bf.bsf !== undefined) document.getElementById('freqBSF').innerText = bf.bsf ? bf.bsf.toFixed(2) : 'N/A';
-    if (bf.ftf !== undefined) document.getElementById('freqFTF').innerText = bf.ftf ? bf.ftf.toFixed(2) : 'N/A';
+    if (bf.fr !== undefined && bf.fr !== null) document.getElementById('freq1x').innerText = safeFixed(bf.fr, 2);
+    if (bf.harmonics && bf.harmonics['2x'] !== undefined) document.getElementById('freq2x').innerText = safeFixed(bf.harmonics['2x'], 2);
+    if (bf.harmonics && bf.harmonics['3x'] !== undefined) document.getElementById('freq3x').innerText = safeFixed(bf.harmonics['3x'], 2);
 
-    if (ef && ef.pole_pass_frequency !== undefined) {
-        document.getElementById('freqPP').innerText = ef.pole_pass_frequency ? ef.pole_pass_frequency.toFixed(2) : 'N/A';
+    document.getElementById('freqBPFO').innerText = bf.bpfo ? safeFixed(bf.bpfo, 2) : 'N/A';
+    document.getElementById('freqBPFI').innerText = bf.bpfi ? safeFixed(bf.bpfi, 2) : 'N/A';
+    document.getElementById('freqBSF').innerText = bf.bsf ? safeFixed(bf.bsf, 2) : 'N/A';
+    document.getElementById('freqFTF').innerText = bf.ftf ? safeFixed(bf.ftf, 2) : 'N/A';
+
+    const sourceLabel = bf.is_manual_override ? 'Manual' : 'Kinematic';
+    const srcBpfo = document.getElementById('sourceBPFO');
+    if (srcBpfo) srcBpfo.innerText = sourceLabel;
+    const srcBpfi = document.getElementById('sourceBPFI');
+    if (srcBpfi) srcBpfi.innerText = sourceLabel;
+
+    if (ef && ef.pole_pass_frequency !== undefined && ef.pole_pass_frequency !== null) {
+        document.getElementById('freqPP').innerText = safeFixed(ef.pole_pass_frequency, 2);
+    }
+    if (bf.model) {
+        const badge = document.getElementById('activeBearingModelBadge');
+        if (badge) badge.innerText = bf.model;
     }
 }
 
-// Potential Faults Table Update
+// Potential Faults Table Update (Rule-Based Spectral Indications)
 function updatePotentialFaults(fa) {
-    if (!fa) return;
     const tableBody = document.getElementById('potentialFaultsTable');
     if (!tableBody) return;
+
+    if (!fa || fa.status === 'Buffering') {
+        tableBody.innerHTML = `
+            <tr>
+                <td>Buffering...</td>
+                <td>Collecting window samples for spectral peak detection</td>
+                <td><span class="badge-custom badge-info">Buffering</span></td>
+            </tr>
+        `;
+        return;
+    }
 
     const faults = fa.potential_faults || [];
     if (faults.length === 0) {
@@ -417,6 +493,126 @@ function updatePotentialFaults(fa) {
         `;
     }
     tableBody.innerHTML = html;
+}
+
+// NEW: Bearing Envelope Analysis Update (Hilbert Demodulation)
+function updateBearingEnvelopeAnalysis(env) {
+    if (!env) return;
+
+    const overallBadge = document.getElementById('envOverallBadge');
+    const filterBandText = document.getElementById('envFilterBand');
+    const statusText = document.getElementById('envStatusText');
+
+    if (env.status === 'insufficient_data') {
+        if (overallBadge) {
+            overallBadge.innerText = 'Buffering';
+            overallBadge.className = 'badge-custom badge-info';
+        }
+        if (statusText) statusText.innerText = 'Status: Buffering Samples';
+        return;
+    }
+
+    if (env.status === 'invalid_filter_band') {
+        if (overallBadge) {
+            overallBadge.innerText = 'Bandwidth Limit';
+            overallBadge.className = 'badge-custom badge-warning';
+        }
+        if (statusText) statusText.innerText = 'Status: Filter Band Exceeds Nyquist';
+        return;
+    }
+
+    if (overallBadge) {
+        if (env.overall_condition === 'Defect Indication') {
+            overallBadge.innerText = 'Defect Indication';
+            overallBadge.className = 'badge-custom badge-danger';
+        } else {
+            overallBadge.innerText = 'Nominal';
+            overallBadge.className = 'badge-custom badge-healthy';
+        }
+    }
+
+    if (filterBandText && env.filter_band) {
+        filterBandText.innerText = `Bandpass: ${env.filter_band[0]} - ${env.filter_band[1]} Hz (Nyquist: ${env.nyquist_frequency || 750} Hz)`;
+    }
+    if (statusText) statusText.innerText = 'Status: Evaluated';
+
+    const b = env.bearings || {};
+
+    const components = [
+        { key: 'bpfo', targetId: 'envTargetBPFO', detId: 'envDetBPFO', ampId: 'envAmpBPFO', harmId: 'envHarmBPFO', badgeId: 'envBadgeBPFO' },
+        { key: 'bpfi', targetId: 'envTargetBPFI', detId: 'envDetBPFI', ampId: 'envAmpBPFI', harmId: 'envHarmBPFI', badgeId: 'envBadgeBPFI' },
+        { key: 'bsf', targetId: 'envTargetBSF', detId: 'envDetBSF', ampId: 'envAmpBSF', harmId: 'envHarmBSF', badgeId: 'envBadgeBSF' },
+        { key: 'ftf', targetId: 'envTargetFTF', detId: 'envDetFTF', ampId: 'envAmpFTF', harmId: 'envHarmFTF', badgeId: 'envBadgeFTF' },
+    ];
+
+    for (const comp of components) {
+        const item = b[comp.key] || {};
+        const elTarget = document.getElementById(comp.targetId);
+        const elDet = document.getElementById(comp.detId);
+        const elAmp = document.getElementById(comp.ampId);
+        const elHarm = document.getElementById(comp.harmId);
+        const elBadge = document.getElementById(comp.badgeId);
+
+        if (elTarget) elTarget.innerText = item.expected_frequency_hz ? safeFixed(item.expected_frequency_hz, 2) : 'N/A';
+        if (elDet) elDet.innerText = item.detected_frequency_hz ? safeFixed(item.detected_frequency_hz, 2) : '-';
+        if (elAmp) elAmp.innerText = item.amplitude ? `${safeFixed(item.amplitude, 4)} (prom: ${safeFixed(item.prominence, 4)})` : '-';
+
+        if (elHarm) {
+            if (item.harmonics && item.harmonics.length > 0) {
+                elHarm.innerText = item.harmonics.map(h => `${h.order}X: ${safeFixed(h.detected_hz, 1)} Hz`).join(', ');
+            } else {
+                elHarm.innerText = '-';
+            }
+        }
+
+        if (elBadge) {
+            if (item.status === 'detected') {
+                elBadge.innerText = `Detected (${item.confidence || 'mod'})`;
+                elBadge.className = 'badge-custom badge-danger';
+            } else if (item.status === 'not_configured') {
+                elBadge.innerText = 'Unconfigured';
+                elBadge.className = 'badge-custom badge-info';
+            } else {
+                elBadge.innerText = 'Not Detected';
+                elBadge.className = 'badge-custom badge-healthy';
+            }
+        }
+    }
+}
+
+// Reset Trend Buffers cleanly
+function clearTrendBuffers() {
+    historyTime.length = 0;
+    historyRms.length = 0;
+    historyCurrent.length = 0;
+    historyTemp.length = 0;
+    lastIngestedTimestamp = null;
+    lastIngestedIndex = -1;
+
+    // React with empty data to reset visual traces
+    Plotly.react('plotSeverity', [{ x: [], y: [], name: 'RMS Total', mode: 'lines+markers', line: { color: '#38bdf8', width: 2 } }], {
+        ...darkLayoutBase,
+        margin: { l: 45, r: 15, t: 15, b: 30 },
+        showlegend: false,
+        xaxis: { ...darkLayoutBase.xaxis, title: { text: 'Time', font: { size: 10 } }, type: 'category' },
+        yaxis: { ...darkLayoutBase.yaxis, title: { text: 'RMS (m/s²)', font: { size: 10 } } }
+    }, { responsive: true, displayModeBar: false });
+
+    Plotly.react('plotCurrent', [{ x: [], y: [], name: 'Current', mode: 'lines', line: { color: '#fbbf24', width: 2 } }], {
+        ...darkLayoutBase,
+        margin: { l: 45, r: 15, t: 15, b: 30 },
+        showlegend: false,
+        xaxis: { ...darkLayoutBase.xaxis, title: { text: 'Time', font: { size: 10 } }, type: 'category' },
+        yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Current (A)', font: { size: 10 } } }
+    }, { responsive: true, displayModeBar: false });
+
+    Plotly.react('plotTemperature', [{ x: [], y: [], name: 'Temp', mode: 'lines', line: { color: '#f87171', width: 2 } }], {
+        ...darkLayoutBase,
+        margin: { l: 45, r: 15, t: 15, b: 30 },
+        showlegend: false,
+        xaxis: { ...darkLayoutBase.xaxis, title: { text: 'Time', font: { size: 10 } }, type: 'category' },
+        yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Temp (°C)', font: { size: 10 } } }
+    }, { responsive: true, displayModeBar: false });
 }
 
 // Initialize Controls & Event Listeners
@@ -461,6 +657,10 @@ async function setupControls() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: 'stop' })
         });
+        isPaused = true;
+        document.getElementById('btnPause').style.display = 'none';
+        document.getElementById('btnResume').style.display = 'inline-block';
+        // Do NOT clear trend history on stop; preserve history for inspection
     });
 
     document.getElementById('btnReset').addEventListener('click', async () => {
@@ -469,10 +669,10 @@ async function setupControls() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: 'reset' })
         });
-        historyTime.length = 0;
-        historyRms.length = 0;
-        historyCurrent.length = 0;
-        historyTemp.length = 0;
+        isPaused = false;
+        clearTrendBuffers();
+        document.getElementById('btnPause').style.display = 'inline-block';
+        document.getElementById('btnResume').style.display = 'none';
     });
 
     // Speed Selector
@@ -522,15 +722,19 @@ async function setupControls() {
         });
     });
 
-    // Dataset Selector
+    // Dataset Selector: Reset trend buffers when switching datasets
     const datasetSelect = document.getElementById('datasetSelect');
     datasetSelect.addEventListener('change', async (e) => {
         if (!e.target.value) return;
+        clearTrendBuffers();
         await fetch('/api/control/replay', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: 'load_dataset', file_path: e.target.value })
         });
+        isPaused = false;
+        document.getElementById('btnPause').style.display = 'inline-block';
+        document.getElementById('btnResume').style.display = 'none';
     });
 
     // Populate Datasets Dropdown
@@ -561,8 +765,245 @@ async function setupControls() {
                 dbBadge.innerText = `DB: ${st.database.db_type}`;
                 dbBadge.style.color = st.database.is_mysql ? '#22c55e' : '#fbbf24';
             }
+            if (st.machine && st.machine.machine_id) {
+                const machBadge = document.getElementById('navMachineBadge');
+                if (machBadge) machBadge.innerText = st.machine.machine_id;
+            }
         }
     } catch (e) {}
+
+    // Initialize Motor & Bearing Configuration Modal Controls
+    setupMachineConfigModal();
+}
+
+// Machine & Bearing Configuration Modal Controller
+async function setupMachineConfigModal() {
+    const useManualCheck = document.getElementById('cfgUseManualFreqs');
+    const geomContainer = document.getElementById('geometryFieldsContainer');
+    const manualContainer = document.getElementById('manualFieldsContainer');
+    const alertBox = document.getElementById('configAlertBox');
+
+    // Toggle between kinematic geometry fields and manual override inputs
+    if (useManualCheck) {
+        useManualCheck.addEventListener('change', () => {
+            if (useManualCheck.checked) {
+                geomContainer.style.display = 'none';
+                manualContainer.style.display = 'flex';
+            } else {
+                geomContainer.style.display = 'flex';
+                manualContainer.style.display = 'none';
+            }
+            triggerPreviewCalculation();
+        });
+    }
+
+    // Attach change/input listeners across all modal fields for real-time preview
+    const fieldIds = [
+        'cfgMachineId', 'cfgMachineName', 'cfgRatedRpm', 'cfgActualRpm',
+        'cfgRatedPower', 'cfgSupplyFreq', 'cfgPoles', 'cfgRatedCurrent',
+        'cfgBearingModel', 'cfgElementsN', 'cfgBallDiam', 'cfgPitchDiam',
+        'cfgContactAngle', 'cfgManualBPFO', 'cfgManualBPFI', 'cfgManualBSF', 'cfgManualFTF'
+    ];
+
+    fieldIds.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+            el.addEventListener('input', triggerPreviewCalculation);
+            el.addEventListener('change', triggerPreviewCalculation);
+        }
+    });
+
+    // Populate modal fields on load
+    await loadActiveConfigIntoModal();
+
+    // Save & Apply Configuration Button
+    const btnSave = document.getElementById('btnSaveConfig');
+    if (btnSave) {
+        btnSave.addEventListener('click', async () => {
+            const cfg = gatherModalConfigData();
+            alertBox.style.display = 'none';
+
+            try {
+                const res = await fetch('/api/config/machine', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(cfg)
+                });
+                const result = await res.json();
+
+                if (!res.ok || !result.success) {
+                    const errs = result.detail && result.detail.errors ? Object.values(result.detail.errors).join('<br>') : (result.detail || 'Validation error');
+                    alertBox.innerHTML = `<strong>Error saving configuration:</strong><br>${errs}`;
+                    alertBox.style.display = 'block';
+                    return;
+                }
+
+                // Update navbar and dashboard UI
+                const machBadge = document.getElementById('navMachineBadge');
+                if (machBadge) machBadge.innerText = cfg.machine_id;
+
+                const modelBadge = document.getElementById('activeBearingModelBadge');
+                if (modelBadge) modelBadge.innerText = cfg.bearing.model || 'Custom Bearing';
+
+                if (result.calculations) {
+                    updateCharacteristicFrequencies(result.calculations, null);
+                }
+
+                // Close modal via Bootstrap modal instance
+                const modalEl = document.getElementById('machineConfigModal');
+                const modalInstance = bootstrap.Modal.getInstance(modalEl);
+                if (modalInstance) modalInstance.hide();
+            } catch (e) {
+                alertBox.innerText = `Network or server error: ${e.message}`;
+                alertBox.style.display = 'block';
+            }
+        });
+    }
+
+    // Reset Defaults Button
+    const btnResetDefaults = document.getElementById('btnResetConfigDefaults');
+    if (btnResetDefaults) {
+        btnResetDefaults.addEventListener('click', () => {
+            document.getElementById('cfgMachineId').value = 'MOTOR_001';
+            document.getElementById('cfgMachineName').value = 'MONTREAL-VT Induction Motor Test Bench';
+            document.getElementById('cfgRatedRpm').value = '1450';
+            document.getElementById('cfgActualRpm').value = '';
+            document.getElementById('cfgRatedPower').value = '0.75';
+            document.getElementById('cfgSupplyFreq').value = '50.0';
+            document.getElementById('cfgPoles').value = '4';
+            document.getElementById('cfgRatedCurrent').value = '3.2';
+
+            document.getElementById('cfgBearingModel').value = '6205-2RS';
+            useManualCheck.checked = false;
+            geomContainer.style.display = 'flex';
+            manualContainer.style.display = 'none';
+            document.getElementById('cfgElementsN').value = '9';
+            document.getElementById('cfgBallDiam').value = '7.94';
+            document.getElementById('cfgPitchDiam').value = '39.04';
+            document.getElementById('cfgContactAngle').value = '0.0';
+
+            document.getElementById('cfgManualBPFO').value = '';
+            document.getElementById('cfgManualBPFI').value = '';
+            document.getElementById('cfgManualBSF').value = '';
+            document.getElementById('cfgManualFTF').value = '';
+
+            triggerPreviewCalculation();
+        });
+    }
+}
+
+// Read modal input values into config object
+function gatherModalConfigData() {
+    const useManual = document.getElementById('cfgUseManualFreqs').checked;
+    const actualRpmVal = document.getElementById('cfgActualRpm').value.trim();
+
+    return {
+        machine_id: document.getElementById('cfgMachineId').value.trim() || 'MOTOR_001',
+        machine_name: document.getElementById('cfgMachineName').value.trim() || 'Induction Motor',
+        rated_speed_rpm: parseFloat(document.getElementById('cfgRatedRpm').value) || 1450.0,
+        actual_speed_rpm: actualRpmVal ? parseFloat(actualRpmVal) : null,
+        rated_power_kw: parseFloat(document.getElementById('cfgRatedPower').value) || 0.75,
+        supply_frequency_hz: parseFloat(document.getElementById('cfgSupplyFreq').value) || 50.0,
+        number_of_poles: parseInt(document.getElementById('cfgPoles').value) || 4,
+        rated_current_a: parseFloat(document.getElementById('cfgRatedCurrent').value) || 3.2,
+        bearing: {
+            model: document.getElementById('cfgBearingModel').value.trim() || '6205-2RS',
+            use_manual_frequencies: useManual,
+            number_of_rolling_elements: parseInt(document.getElementById('cfgElementsN').value) || 9,
+            ball_diameter: parseFloat(document.getElementById('cfgBallDiam').value) || 7.94,
+            pitch_diameter: parseFloat(document.getElementById('cfgPitchDiam').value) || 39.04,
+            contact_angle_deg: parseFloat(document.getElementById('cfgContactAngle').value) || 0.0,
+            manual_bpfo: document.getElementById('cfgManualBPFO').value ? parseFloat(document.getElementById('cfgManualBPFO').value) : null,
+            manual_bpfi: document.getElementById('cfgManualBPFI').value ? parseFloat(document.getElementById('cfgManualBPFI').value) : null,
+            manual_bsf: document.getElementById('cfgManualBSF').value ? parseFloat(document.getElementById('cfgManualBSF').value) : null,
+            manual_ftf: document.getElementById('cfgManualFTF').value ? parseFloat(document.getElementById('cfgManualFTF').value) : null,
+        }
+    };
+}
+
+// Fetch active configuration and populate modal fields
+async function loadActiveConfigIntoModal() {
+    try {
+        const res = await fetch('/api/config/machine');
+        if (!res.ok) return;
+        const data = await res.json();
+        const cfg = data.config || {};
+        const b = cfg.bearing || {};
+
+        document.getElementById('cfgMachineId').value = cfg.machine_id || 'MOTOR_001';
+        document.getElementById('cfgMachineName').value = cfg.machine_name || '';
+        document.getElementById('cfgRatedRpm').value = cfg.rated_speed_rpm || 1450;
+        document.getElementById('cfgActualRpm').value = (cfg.actual_speed_rpm !== null && cfg.actual_speed_rpm !== undefined) ? cfg.actual_speed_rpm : '';
+        document.getElementById('cfgRatedPower').value = cfg.rated_power_kw || 0.75;
+        document.getElementById('cfgSupplyFreq').value = cfg.supply_frequency_hz || 50.0;
+        document.getElementById('cfgPoles').value = cfg.number_of_poles || 4;
+        document.getElementById('cfgRatedCurrent').value = cfg.rated_current_a || 3.2;
+
+        document.getElementById('cfgBearingModel').value = b.model || '6205-2RS';
+        const useManual = Boolean(b.use_manual_frequencies);
+        document.getElementById('cfgUseManualFreqs').checked = useManual;
+
+        document.getElementById('geometryFieldsContainer').style.display = useManual ? 'none' : 'flex';
+        document.getElementById('manualFieldsContainer').style.display = useManual ? 'flex' : 'none';
+
+        document.getElementById('cfgElementsN').value = b.number_of_rolling_elements || 9;
+        document.getElementById('cfgBallDiam').value = b.ball_diameter || 7.94;
+        document.getElementById('cfgPitchDiam').value = b.pitch_diameter || 39.04;
+        document.getElementById('cfgContactAngle').value = b.contact_angle_deg !== undefined ? b.contact_angle_deg : 0.0;
+
+        document.getElementById('cfgManualBPFO').value = b.manual_bpfo || '';
+        document.getElementById('cfgManualBPFI').value = b.manual_bpfi || '';
+        document.getElementById('cfgManualBSF').value = b.manual_bsf || '';
+        document.getElementById('cfgManualFTF').value = b.manual_ftf || '';
+
+        triggerPreviewCalculation();
+    } catch (e) {
+        console.error('Error loading machine config into modal:', e);
+    }
+}
+
+// Live preview calculation inside modal
+let calcDebounceTimer = null;
+function triggerPreviewCalculation() {
+    if (calcDebounceTimer) clearTimeout(calcDebounceTimer);
+    calcDebounceTimer = setTimeout(async () => {
+        const cfg = gatherModalConfigData();
+        const alertBox = document.getElementById('configAlertBox');
+
+        try {
+            const res = await fetch('/api/config/machine/calculate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(cfg)
+            });
+            const result = await res.json();
+
+            if (!result.valid) {
+                const errMsgs = Object.values(result.errors || {}).join('<br>');
+                alertBox.innerHTML = `<strong>Configuration warning:</strong><br>${errMsgs}`;
+                alertBox.style.display = 'block';
+                return;
+            }
+
+            alertBox.style.display = 'none';
+            const c = result.calculations || {};
+
+            document.getElementById('previewSpeedSource').innerText = c.speed_source || 'Operating Speed';
+            document.getElementById('previewRpm').innerText = `${c.operating_rpm || 1450.0} RPM`;
+
+            const syncText = c.synchronous_speed_rpm ? `${c.synchronous_speed_rpm} RPM (${((c.slip || 0) * 100).toFixed(1)}% slip)` : 'N/A';
+            document.getElementById('previewSync').innerText = syncText;
+
+            const h = c.harmonics || {};
+            document.getElementById('previewShaft').innerText = `${h['1x'] || 24.17} Hz (${h['2x'] || 48.3}, ${h['3x'] || 72.5})`;
+
+            const bpfoStr = c.bpfo ? `${c.bpfo} Hz` : 'N/A';
+            const bpfiStr = c.bpfi ? `${c.bpfi} Hz` : 'N/A';
+            document.getElementById('previewBearing').innerText = `${bpfoStr} / ${bpfiStr}`;
+        } catch (e) {
+            // quiet
+        }
+    }, 150);
 }
 
 // On Page Load
@@ -571,4 +1012,3 @@ document.addEventListener('DOMContentLoaded', () => {
     setupControls();
     connectWebSocket();
 });
-

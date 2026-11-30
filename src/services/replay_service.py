@@ -56,6 +56,7 @@ class ReplayService:
             )
             # Update monitoring service physical sampling rate to match dataset
             self.monitoring_service.sampling_rate = self.source.get_sampling_rate()
+            self.monitoring_service.reset_buffers()
             logger.info("Loaded replay dataset: %s", path.name)
             return True
 
@@ -100,6 +101,7 @@ class ReplayService:
         with self._lock:
             if self.source:
                 self.source.reset()
+            self.monitoring_service.reset_buffers()
 
     def set_speed(self, speed: float | str) -> None:
         with self._lock:

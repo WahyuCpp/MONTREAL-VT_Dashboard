@@ -207,3 +207,35 @@ body {
     border-radius: 0 4px 4px 0;
     margin-top: 0.5rem;
 }
+
+/* Modal and Configuration Styling */
+.modal-content {
+    background-color: #1e293b !important;
+    color: #f8fafc !important;
+    border: 1px solid #475569 !important;
+}
+
+.modal-content input.form-select-dark,
+.modal-content select.form-select-dark {
+    background-color: #0f172a !important;
+    color: #f8fafc !important;
+    border: 1px solid #334155 !important;
+}
+
+.modal-content input.form-select-dark:focus,
+.modal-content select.form-select-dark:focus {
+    border-color: #38bdf8 !important;
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25) !important;
+}
+
+.nav-pills .nav-link {
+    color: #94a3b8;
+    font-size: 0.85rem;
+    padding: 0.4rem 0.85rem;
+    border-radius: 6px;
+}
+
+.nav-pills .nav-link.active {
+    background-color: #2563eb;
+    color: #ffffff;
+}

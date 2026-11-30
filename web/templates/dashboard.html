@@ -81,6 +81,13 @@
         </select>
     </div>
 
+    <div class="vr mx-2 text-secondary"></div>
+
+    <!-- Motor & Bearing Configuration Trigger Button -->
+    <button id="btnOpenConfig" class="control-btn" style="background-color: #2563eb; color: #ffffff;" data-bs-toggle="modal" data-bs-target="#machineConfigModal">
+        ⚙ Motor & Bearing Config
+    </button>
+
     <!-- Axis Visibility Toggles -->
     <div class="d-flex align-items-center gap-2 ms-auto">
         <span class="small text-muted">Axes:</span>
@@ -210,7 +217,7 @@
         <div class="card h-100">
             <div class="card-header">
                 <span>Vibration Severity Trend</span>
-                <span class="small text-muted">ISO 10816 / 13373</span>
+                <span class="small text-muted" id="severityTrendSubtitle">RMS (m/s² / ISO 10816)</span>
             </div>
             <div class="card-body p-2">
                 <div id="plotSeverity" class="plot-container-sm"></div>
@@ -236,7 +243,7 @@
         <div class="card h-100">
             <div class="card-header">
                 <span>Casing Temperature Trend</span>
-                <span class="small text-muted">Limit: 70 °C</span>
+                <!-- <span class="small text-muted">Limit: 70 °C</span> -->
             </div>
             <div class="card-body p-2">
                 <div id="plotTemperature" class="plot-container-sm"></div>
@@ -245,14 +252,14 @@
     </div>
 </div>
 
-<!-- Diagnostics & Intelligence Row -->
-<div class="row g-3">
+<!-- Diagnostics Row 1: Characteristic Frequencies & Shaft Harmonics / Rule-Based Indications -->
+<div class="row g-3 mb-3">
     <!-- Characteristic Frequencies Card -->
-    <div class="col-lg-4">
+    <div class="col-lg-6">
         <div class="card h-100">
             <div class="card-header">
-                <span>Theoretical Characteristic Frequencies</span>
-                <span class="small text-muted">6205-2RS Bearing</span>
+                <span>Active Machine Characteristic Frequencies</span>
+                <span class="small text-muted" id="activeBearingModelBadge">{{ machine.bearing.model if machine and machine.bearing else '6205-2RS' }}</span>
             </div>
             <div class="card-body p-2">
                 <table class="table-dark-custom">
@@ -260,38 +267,41 @@
                         <tr>
                             <th>Parameter</th>
                             <th>Description</th>
-                            <th>Theoretical (Hz)</th>
+                            <th>Frequency (Hz)</th>
+                            <th>Source</th>
                         </tr>
                     </thead>
                     <tbody id="bearingFreqTable">
-                        <tr><td>1× fr</td><td>Shaft Rotational</td><td id="freq1x">24.17</td></tr>
-                        <tr><td>2× fr</td><td>2nd Shaft Harmonic</td><td id="freq2x">48.33</td></tr>
-                        <tr><td>BPFO</td><td>Outer-Race Defect</td><td id="freqBPFO">86.53</td></tr>
-                        <tr><td>BPFI</td><td>Inner-Race Defect</td><td id="freqBPFI">130.97</td></tr>
-                        <tr><td>BSF</td><td>Ball Spin Defect</td><td id="freqBSF">56.78</td></tr>
-                        <tr><td>FTF</td><td>Fundamental Train / Cage</td><td id="freqFTF">9.61</td></tr>
-                        <tr><td>f_pp</td><td>Pole-Pass Frequency</td><td id="freqPP">6.67</td></tr>
+                        <tr><td>1× fr</td><td>Shaft Rotational</td><td id="freq1x">24.17</td><td id="source1x" class="small text-muted">Operating</td></tr>
+                        <tr><td>2× fr</td><td>2nd Shaft Harmonic</td><td id="freq2x">48.33</td><td id="source2x" class="small text-muted">Operating</td></tr>
+                        <tr><td>3× fr</td><td>3rd Shaft Harmonic</td><td id="freq3x">72.50</td><td id="source3x" class="small text-muted">Operating</td></tr>
+                        <tr><td>BPFO</td><td>Outer-Race Defect</td><td id="freqBPFO">86.53</td><td id="sourceBPFO" class="small text-muted">Kinematic</td></tr>
+                        <tr><td>BPFI</td><td>Inner-Race Defect</td><td id="freqBPFI">130.97</td><td id="sourceBPFI" class="small text-muted">Kinematic</td></tr>
+                        <tr><td>BSF</td><td>Ball Spin Defect</td><td id="freqBSF">56.78</td><td id="sourceBSF" class="small text-muted">Kinematic</td></tr>
+                        <tr><td>FTF</td><td>Fundamental Train / Cage</td><td id="freqFTF">9.61</td><td id="sourceFTF" class="small text-muted">Kinematic</td></tr>
+                        <tr><td>f_pp</td><td>Pole-Pass Frequency</td><td id="freqPP">6.67</td><td id="sourcePP" class="small text-muted">Electrical</td></tr>
                     </tbody>
                 </table>
-                <div class="small text-muted mt-2">
-                    Theoretical kinematic calculations based on 1450 RPM and bearing geometry.
+                <div class="small text-muted mt-2 d-flex justify-content-between align-items-center">
+                    <span id="speedCalcModeDesc">Kinematic calculations based on active configuration.</span>
+                    <button class="btn btn-sm btn-outline-info py-0 px-2" data-bs-toggle="modal" data-bs-target="#machineConfigModal" style="font-size:0.75rem;">Edit Parameters</button>
                 </div>
             </div>
         </div>
     </div>
 
     <!-- Potential Faults Panel (Rule-Based Indications) -->
-    <div class="col-lg-4">
+    <div class="col-lg-6">
         <div class="card h-100">
             <div class="card-header">
-                <span>Potential Faults (Rule-Based Indications)</span>
-                <span class="small text-muted">Spectral Aid</span>
+                <span>Shaft Harmonics & Spectral Signatures (Rule-Based)</span>
+                <span class="small text-muted">FFT Peak Matching</span>
             </div>
             <div class="card-body p-2">
                 <table class="table-dark-custom">
                     <thead>
                         <tr>
-                            <th>Potential Fault</th>
+                            <th>Signature / Fault</th>
                             <th>Evidence</th>
                             <th>Status</th>
                         </tr>
@@ -310,9 +320,77 @@
             </div>
         </div>
     </div>
+</div>
+
+<!-- Diagnostics Row 2: Bearing Fault Envelope Analysis & ML Classification -->
+<div class="row g-3">
+    <!-- NEW: Bearing Fault Envelope Analysis Panel -->
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header">
+                <span>Bearing Fault Analysis (Hilbert Envelope Demodulation)</span>
+                <span id="envOverallBadge" class="badge-custom badge-healthy">Nominal</span>
+            </div>
+            <div class="card-body p-2">
+                <div class="d-flex justify-content-between align-items-center mb-2 px-1">
+                    <span class="small text-muted" id="envFilterBand">Bandpass: 100 - 500 Hz | Resonances Demodulated</span>
+                    <span class="small text-info" id="envStatusText">Status: Evaluated</span>
+                </div>
+                <table class="table-dark-custom">
+                    <thead>
+                        <tr>
+                            <th>Defect Mode</th>
+                            <th>Target (Hz)</th>
+                            <th>Detected (Hz)</th>
+                            <th>Amplitude / Prom</th>
+                            <th>Harmonics</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="bearingEnvelopeTable">
+                        <tr>
+                            <td>Outer Race (BPFO)</td>
+                            <td id="envTargetBPFO">86.53</td>
+                            <td id="envDetBPFO">-</td>
+                            <td id="envAmpBPFO">-</td>
+                            <td id="envHarmBPFO">-</td>
+                            <td><span id="envBadgeBPFO" class="badge-custom badge-healthy">Not Detected</span></td>
+                        </tr>
+                        <tr>
+                            <td>Inner Race (BPFI)</td>
+                            <td id="envTargetBPFI">130.97</td>
+                            <td id="envDetBPFI">-</td>
+                            <td id="envAmpBPFI">-</td>
+                            <td id="envHarmBPFI">-</td>
+                            <td><span id="envBadgeBPFI" class="badge-custom badge-healthy">Not Detected</span></td>
+                        </tr>
+                        <tr>
+                            <td>Ball Spin (BSF)</td>
+                            <td id="envTargetBSF">56.78</td>
+                            <td id="envDetBSF">-</td>
+                            <td id="envAmpBSF">-</td>
+                            <td id="envHarmBSF">-</td>
+                            <td><span id="envBadgeBSF" class="badge-custom badge-healthy">Not Detected</span></td>
+                        </tr>
+                        <tr>
+                            <td>Cage / Train (FTF)</td>
+                            <td id="envTargetFTF">9.61</td>
+                            <td id="envDetFTF">-</td>
+                            <td id="envAmpFTF">-</td>
+                            <td id="envHarmFTF">-</td>
+                            <td><span id="envBadgeFTF" class="badge-custom badge-healthy">Not Detected</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div class="p-2 mt-2 rounded" style="background: rgba(15, 23, 42, 0.6); border: 1px solid #334155; font-size: 0.76rem; color: #94a3b8;">
+                    <strong>Hardware Constraint:</strong> ADXL345 acquisition (fs ~1000-1500 Hz, Nyquist 750 Hz) limits high-frequency bearing resonance bands. Sub-Nyquist demodulation is used; no artificial detections are synthesized.
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- ML Classification Detail Panel -->
-    <div class="col-lg-4">
+    <div class="col-lg-6">
         <div class="card h-100">
             <div class="card-header">
                 <span>Machine Learning Fault Probabilities</span>
@@ -332,9 +410,165 @@
         </div>
     </div>
 </div>
+
+<!-- Motor & Bearing Configuration Modal -->
+<div class="modal fade" id="machineConfigModal" tabindex="-1" aria-labelledby="machineConfigModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content" style="background: #1e293b; color: #f8fafc; border: 1px solid #475569;">
+            <div class="modal-header" style="border-bottom: 1px solid #334155;">
+                <h5 class="modal-title" id="machineConfigModalLabel">⚙ Motor & Bearing Parameters Configuration</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-3">
+                <!-- Validation Error Alert -->
+                <div id="configAlertBox" class="alert alert-danger py-2 mb-3" style="display: none; font-size: 0.85rem;"></div>
+
+                <!-- Tabs -->
+                <ul class="nav nav-pills mb-3" id="configTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="motor-tab" data-bs-toggle="pill" data-bs-target="#motor-tab-pane" type="button" role="tab">1. Motor Parameters</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="bearing-tab" data-bs-toggle="pill" data-bs-target="#bearing-tab-pane" type="button" role="tab">2. Bearing Parameters</button>
+                    </li>
+                </ul>
+
+                <div class="tab-content" id="configTabContent">
+                    <!-- Motor Tab -->
+                    <div class="tab-pane fade show active" id="motor-tab-pane" role="tabpanel">
+                        <div class="row g-2">
+                            <div class="col-md-6">
+                                <label class="form-label small text-muted mb-1">Machine / Motor Identifier</label>
+                                <input type="text" id="cfgMachineId" class="form-control form-control-sm form-select-dark w-100" placeholder="MOTOR_001">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small text-muted mb-1">Machine Name / Description</label>
+                                <input type="text" id="cfgMachineName" class="form-control form-control-sm form-select-dark w-100" placeholder="Induction Motor Test Bench">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small text-muted mb-1">Rated Speed (RPM) *</label>
+                                <input type="number" step="1" id="cfgRatedRpm" class="form-control form-control-sm form-select-dark w-100" placeholder="1450">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small text-muted mb-1">Actual Operating Speed (RPM)</label>
+                                <input type="number" step="0.1" id="cfgActualRpm" class="form-control form-control-sm form-select-dark w-100" placeholder="Leave blank if unknown">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small text-muted mb-1">Rated Power (kW)</label>
+                                <input type="number" step="0.01" id="cfgRatedPower" class="form-control form-control-sm form-select-dark w-100" placeholder="0.75">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small text-muted mb-1">Supply Frequency (Hz)</label>
+                                <input type="number" step="0.1" id="cfgSupplyFreq" class="form-control form-control-sm form-select-dark w-100" placeholder="50.0">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small text-muted mb-1">Motor Poles (P)</label>
+                                <select id="cfgPoles" class="form-control form-control-sm form-select-dark w-100">
+                                    <option value="2">2 Poles (3000 RPM @ 50Hz)</option>
+                                    <option value="4" selected>4 Poles (1500 RPM @ 50Hz)</option>
+                                    <option value="6">6 Poles (1000 RPM @ 50Hz)</option>
+                                    <option value="8">8 Poles (750 RPM @ 50Hz)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small text-muted mb-1">Rated Current (A)</label>
+                                <input type="number" step="0.1" id="cfgRatedCurrent" class="form-control form-control-sm form-select-dark w-100" placeholder="3.2">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Bearing Tab -->
+                    <div class="tab-pane fade" id="bearing-tab-pane" role="tabpanel">
+                        <div class="row g-2">
+                            <div class="col-md-6">
+                                <label class="form-label small text-muted mb-1">Bearing Model</label>
+                                <input type="text" id="cfgBearingModel" class="form-control form-control-sm form-select-dark w-100" placeholder="6205-2RS">
+                            </div>
+                            <div class="col-md-6 d-flex align-items-center mt-3">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" id="cfgUseManualFreqs">
+                                    <label class="form-check-label small" for="cfgUseManualFreqs">Direct Manual Frequency Override (No Geometry)</label>
+                                </div>
+                            </div>
+
+                            <!-- Geometry Fields -->
+                            <div id="geometryFieldsContainer" class="row g-2 p-0 m-0">
+                                <div class="col-md-3">
+                                    <label class="form-label small text-muted mb-1">Rolling Elements (N)</label>
+                                    <input type="number" id="cfgElementsN" class="form-control form-control-sm form-select-dark w-100" placeholder="9">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small text-muted mb-1">Ball Diameter d (mm)</label>
+                                    <input type="number" step="0.01" id="cfgBallDiam" class="form-control form-control-sm form-select-dark w-100" placeholder="7.94">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small text-muted mb-1">Pitch Diameter D (mm)</label>
+                                    <input type="number" step="0.01" id="cfgPitchDiam" class="form-control form-control-sm form-select-dark w-100" placeholder="39.04">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small text-muted mb-1">Contact Angle θ (deg)</label>
+                                    <input type="number" step="0.1" id="cfgContactAngle" class="form-control form-control-sm form-select-dark w-100" placeholder="0.0">
+                                </div>
+                            </div>
+
+                            <!-- Manual Override Fields -->
+                            <div id="manualFieldsContainer" class="row g-2 p-0 m-0 mt-2" style="display: none;">
+                                <div class="col-md-3">
+                                    <label class="form-label small text-muted mb-1">BPFO Override (Hz)</label>
+                                    <input type="number" step="0.01" id="cfgManualBPFO" class="form-control form-control-sm form-select-dark w-100" placeholder="86.53">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small text-muted mb-1">BPFI Override (Hz)</label>
+                                    <input type="number" step="0.01" id="cfgManualBPFI" class="form-control form-control-sm form-select-dark w-100" placeholder="130.97">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small text-muted mb-1">BSF Override (Hz)</label>
+                                    <input type="number" step="0.01" id="cfgManualBSF" class="form-control form-control-sm form-select-dark w-100" placeholder="56.78">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small text-muted mb-1">FTF Override (Hz)</label>
+                                    <input type="number" step="0.01" id="cfgManualFTF" class="form-control form-control-sm form-select-dark w-100" placeholder="9.61">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Preview Calculations Box -->
+                <div class="mt-3 p-2 rounded" style="background: rgba(15, 23, 42, 0.8); border: 1px solid #334155;">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <strong class="small text-info">Live Calculated Derived Frequencies Preview</strong>
+                        <span id="previewSpeedSource" class="badge-custom badge-info py-0 px-2" style="font-size: 0.72rem;">Estimated from Rated Speed</span>
+                    </div>
+                    <div class="row g-2 text-center" style="font-size: 0.8rem;">
+                        <div class="col-3 border-end border-secondary">
+                            <div class="text-muted small">Operating Speed</div>
+                            <div id="previewRpm" class="fw-bold">1450.0 RPM</div>
+                        </div>
+                        <div class="col-3 border-end border-secondary">
+                            <div class="text-muted small">Sync Speed (Slip)</div>
+                            <div id="previewSync" class="fw-bold">1500 RPM (3.3%)</div>
+                        </div>
+                        <div class="col-3 border-end border-secondary">
+                            <div class="text-muted small">Shaft 1X (2X, 3X)</div>
+                            <div id="previewShaft" class="fw-bold">24.17 Hz (48.3, 72.5)</div>
+                        </div>
+                        <div class="col-3">
+                            <div class="text-muted small">BPFO / BPFI</div>
+                            <div id="previewBearing" class="fw-bold text-warning">86.53 / 130.97 Hz</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer" style="border-top: 1px solid #334155;">
+                <button type="button" class="btn btn-secondary btn-sm" id="btnResetConfigDefaults">Reset Defaults</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnSaveConfig">Save & Apply Configuration</button>
+            </div>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
 <script src="/static/js/dashboard.js"></script>
 {% endblock %}
-

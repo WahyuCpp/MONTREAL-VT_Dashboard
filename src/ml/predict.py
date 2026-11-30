@@ -10,6 +10,7 @@ from src.ml.model_utils import load_model, get_all_models_metadata
 from src.utils.logger import get_logger
 
 logger = get_logger("predict", "ml.log")
+SUPPORTED_LIVE_MODELS = frozenset({"knn", "decision_tree"})
 
 class FaultPredictor:
     """Performs real-time fault classification on live windowed acceleration signals."""
@@ -23,6 +24,14 @@ class FaultPredictor:
 
     def _load_active_model(self, model_name: str) -> bool:
         """Attempt to load designated model pipeline."""
+        if model_name not in SUPPORTED_LIVE_MODELS:
+            logger.warning(
+                "Model '%s' is not enabled for live inference; supported models: %s",
+                model_name,
+                ", ".join(sorted(SUPPORTED_LIVE_MODELS)),
+            )
+            return False
+
         try:
             self.pipeline, self.metadata = load_model(model_name)
             self.feature_names = self.metadata.get("feature_names", [])

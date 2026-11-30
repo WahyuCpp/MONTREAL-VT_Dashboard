@@ -76,4 +76,3 @@ if __name__ == "__main__":
     print("MONTREAL-VT: Preprocessing Training Features")
     print("=" * 60)
     generate_training_features()
-

@@ -233,7 +233,11 @@ async def control_dsp(req: DspControlRequest):
     if req.fft_window is not None:
         monitoring_service.set_fft_window_function(req.fft_window)
     if req.ml_model is not None:
-        monitoring_service.set_active_ml_model(req.ml_model)
+        if not monitoring_service.set_active_ml_model(req.ml_model):
+            raise HTTPException(
+                status_code=400,
+                detail="Unsupported live ML model. Choose 'knn' or 'decision_tree'.",
+            )
 
     return {
         "window_size": monitoring_service.current_window_size,
@@ -350,7 +354,7 @@ async def trigger_preprocessing():
 
 @app.post("/api/pipeline/train_models")
 async def trigger_model_training():
-    """Trigger training across Logistic Regression, Decision Tree, and KNN."""
+    """Train and compare the models enabled for live inference."""
     train_and_compare_all()
     return {"status": "Complete", "models": get_all_models_metadata()}
 

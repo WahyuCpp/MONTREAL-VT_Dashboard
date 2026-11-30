@@ -8,13 +8,14 @@
         <div class="card">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <span>Trained Classifier Models & Evaluation Metrics</span>
-                <button id="btnRetrainAll" class="btn btn-sm btn-outline-success">🔄 Retrain All Models</button>
+                <button id="btnRetrainAll" class="btn btn-sm btn-outline-success">🔄 Retrain Live Models</button>
             </div>
             <div class="card-body">
                 <p class="small text-muted mb-0">
                     Feature extraction utilizes PyWavelets Discrete Wavelet Transform (<code>bior3.1</code>, level 1)
                     combined with statistical moments (mean, std, var, RMS, kurtosis, skewness, ZCR, MCR, Shannon entropy)
                     and Hilbert transform amplitude envelopes. Segmentation is performed over 2048-sample windows with 50% overlap.
+                    Logistic Regression remains available as a saved offline model and is excluded from live inference and retraining.
                 </p>
             </div>
         </div>
@@ -67,7 +68,7 @@ async function loadModels() {
 
     const entries = Object.entries(models);
     if (entries.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-3">No trained models found. Click "Retrain All Models".</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-3">No trained models found. Click "Retrain Live Models".</td></tr>';
         return;
     }
 
@@ -125,7 +126,7 @@ document.getElementById('btnRetrainAll').addEventListener('click', async () => {
         await loadModels();
     } finally {
         btn.disabled = false;
-        btn.innerText = '🔄 Retrain All Models';
+        btn.innerText = '🔄 Retrain Live Models';
     }
 });
 

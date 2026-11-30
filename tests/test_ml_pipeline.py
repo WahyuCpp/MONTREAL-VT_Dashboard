@@ -6,6 +6,8 @@ import pytest
 from src.ml.feature_extraction import extract_features, extract_axis_features
 from src.ml.predict import FaultPredictor
 from src.ml.train_knn import train_knn
+from src.ml import predict as predict_module
+from src.ml import train_all_models as train_all_models_module
 
 def test_wavelet_feature_extraction_structure():
     """Verify wavelet and statistical feature dict contains expected keys and finite values."""
@@ -51,4 +53,52 @@ def test_real_time_fault_predictor():
     assert "predicted_label" in result
     assert "condition_name" in result
     assert 0.0 <= result["confidence"] <= 1.0
+
+
+def test_logistic_regression_is_not_loadable_for_live_inference(monkeypatch):
+    """Keep the live predictor from loading the offline-only classifier."""
+    predictor = FaultPredictor.__new__(FaultPredictor)
+    predictor.model_name = "knn"
+    predictor.pipeline = object()
+    predictor.metadata = {"model": "knn"}
+
+    def unexpected_model_load(model_name):
+        raise AssertionError(f"Unexpected live model load: {model_name}")
+
+    monkeypatch.setattr(predict_module, "load_model", unexpected_model_load)
+
+    assert predictor._load_active_model("logistic_regression") is False
+    assert predictor.model_name == "knn"
+    assert predictor.metadata == {"model": "knn"}
+
+
+def test_routine_training_excludes_logistic_regression(monkeypatch):
+    """Routine retraining covers only the models enabled for live inference."""
+    trained = []
+
+    def fake_train(name):
+        trained.append(name)
+        return object(), {"accuracy": 1.0}
+
+    comparisons = []
+    monkeypatch.setattr(
+        train_all_models_module,
+        "train_decision_tree",
+        lambda: fake_train("decision_tree"),
+    )
+    monkeypatch.setattr(
+        train_all_models_module,
+        "train_knn",
+        lambda: fake_train("knn"),
+    )
+    monkeypatch.setattr(
+        train_all_models_module,
+        "print_comparison_table",
+        lambda metrics: comparisons.append(metrics),
+    )
+
+    train_all_models_module.train_and_compare_all()
+
+    assert trained == ["decision_tree", "knn"]
+    assert set(comparisons[0]) == {"Decision Tree", "KNN"}
 

@@ -113,7 +113,7 @@ class MonitoringService:
         return self.current_fft_window
 
     def set_active_ml_model(self, model_name: str) -> bool:
-        """Switch active ML classifier (knn, decision_tree, logistic_regression)."""
+        """Switch between the supported live classifiers."""
         return self.predictor._load_active_model(model_name)
 
     def ingest_sample(self, sample: Dict[str, Any], fs: Optional[float] = None) -> None:

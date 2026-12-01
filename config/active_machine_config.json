@@ -1,10 +1,10 @@
 {
     "machine_id": "MOTOR_MODIFIED",
     "machine_name": "Test Bench Benchmarking",
-    "rated_speed_rpm": 1450.0,
-    "actual_speed_rpm": 1440.0,
+    "rated_speed_rpm": 1210,
+    "actual_speed_rpm": 1210,
     "rated_power_kw": 1.1,
-    "supply_frequency_hz": 50.0,
+    "supply_frequency_hz": 50,
     "number_of_poles": 4,
     "rated_current_a": 4.5,
     "bearing": {
@@ -12,7 +12,11 @@
         "use_manual_frequencies": false,
         "number_of_rolling_elements": 9,
         "ball_diameter": 9.53,
-        "pitch_diameter": 46.0,
-        "contact_angle_deg": 0.0
+        "pitch_diameter": 46,
+        "contact_angle_deg": 0,
+        "manual_bpfo": null,
+        "manual_bpfi": null,
+        "manual_bsf": null,
+        "manual_ftf": null
     }
 }

@@ -106,4 +106,3 @@ def compute_velocity_rms(
         "v_rms_z": round(v_rms_z, 4),
         "v_rms_total": round(v_rms_total, 4),
     }
-

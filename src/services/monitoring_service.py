@@ -353,7 +353,7 @@ class MonitoringService:
         condition_eval = self.state_manager.evaluate_condition(
             current_samples=curr_arr[-100:],
             temperature_samples=temp_arr[-100:],
-            total_rms=acc_rms["a_rms_total"],
+            velocity_rms=vel_rms["v_rms_total"],
             rpm=latest_rpm,
         )
 

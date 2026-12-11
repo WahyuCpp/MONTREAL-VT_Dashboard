@@ -16,29 +16,56 @@
 
     <div class="vr mx-2 text-secondary"></div>
 
-    <!-- Data Source & Dataset -->
-    <div class="d-flex align-items-center gap-2">
+    <!-- Data Source & Dataset / Serial Controls -->
+    <div class="d-flex align-items-center gap-2 flex-wrap">
         <label class="small text-muted mb-0">Source:</label>
         <select id="sourceSelect" class="form-select-dark">
             <option value="csv" selected>CSV Simulation (Replay)</option>
-            <option value="live" disabled>Live Acquisition (ESP32-S3)</option>
+            <option value="live">Live Acquisition (ESP32-S3)</option>
         </select>
 
-        <label class="small text-muted mb-0">Dataset:</label>
-        <select id="datasetSelect" class="form-select-dark" style="max-width: 220px;">
-            <option value="">Loading datasets...</option>
-        </select>
+        <div id="csvControlsGroup" class="d-flex align-items-center gap-2">
+            <label class="small text-muted mb-0">Dataset:</label>
+            <select id="datasetSelect" class="form-select-dark" style="max-width: 220px;">
+                <option value="">Loading datasets...</option>
+            </select>
 
-        <div class="form-check form-check-inline mb-0 ms-1">
-            <input class="form-check-input" type="checkbox" id="loopCheckbox" checked>
-            <label class="form-check-label small text-muted" for="loopCheckbox">Loop</label>
+            <div class="form-check form-check-inline mb-0 ms-1">
+                <input class="form-check-input" type="checkbox" id="loopCheckbox" checked>
+                <label class="form-check-label small text-muted" for="loopCheckbox">Loop</label>
+            </div>
+        </div>
+
+        <div id="liveControlsGroup" class="d-flex align-items-center gap-2 flex-wrap" style="display: none;">
+            <label class="small text-muted mb-0" for="serialPortSelect">Port:</label>
+            <select id="serialPortSelect" class="form-select-dark" style="max-width: 210px;">
+                <option value="">Select serial port...</option>
+            </select>
+            <input type="text" id="serialPortCustom" class="form-select-dark" style="display: none; width: 140px;" placeholder="e.g. COM4 or /dev/ttyUSB0">
+            <button type="button" id="btnRefreshPorts" class="control-btn btn-reset" style="padding: 0.35rem 0.6rem;" title="Refresh available serial ports">↻</button>
+            <span id="serialPortMessage" class="small text-muted">Ports are read from the dashboard host.</span>
+
+            <label class="small text-muted mb-0" for="baudRateSelect">Baud:</label>
+            <select id="baudRateSelect" class="form-select-dark">
+                <option value="9600">9600</option>
+                <option value="19200">19200</option>
+                <option value="38400">38400</option>
+                <option value="57600">57600</option>
+                <option value="115200" selected>115200</option>
+                <option value="230400">230400</option>
+                <option value="460800">460800</option>
+                <option value="921600">921600</option>
+            </select>
+
+            <label class="small text-muted mb-0" for="liveSamplingRateInput">fs (Hz):</label>
+            <input type="number" id="liveSamplingRateInput" class="form-select-dark" style="width: 82px;" min="1" step="1" value="1500" title="Nominal sampling rate (Hz)">
         </div>
     </div>
 
-    <div class="vr mx-2 text-secondary"></div>
+    <div id="csvSpeedDivider" class="vr mx-2 text-secondary"></div>
 
     <!-- Playback Speed -->
-    <div class="d-flex align-items-center gap-2">
+    <div id="csvSpeedGroup" class="d-flex align-items-center gap-2">
         <label class="small text-muted mb-0">Speed:</label>
         <select id="speedSelect" class="form-select-dark">
             <option value="0.5">0.5×</option>
@@ -105,6 +132,18 @@
     </div>
 </div>
 
+<!-- Live ESP32 Serial Status & Error Banner -->
+<div id="liveStatusBanner" class="mb-3 p-2 rounded" style="display: none; background: rgba(15, 23, 42, 0.85); border: 1px solid #475569;">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="d-flex align-items-center gap-2">
+            <span class="small fw-semibold text-white">ESP32-S3 Live Serial:</span>
+            <span id="liveConnectionBadge" class="badge-custom badge-info">Disconnected</span>
+            <span id="liveTelemetrySummary" class="small text-muted">Select a serial port and baud rate, then click Connect &amp; Start.</span>
+        </div>
+        <div id="liveErrorText" class="small text-danger fw-semibold" style="display: none;"></div>
+    </div>
+</div>
+
 <!-- Live Values KPI Row -->
 <div class="row g-2 mb-3">
     <!-- Vibration Acceleration Card -->
@@ -118,7 +157,7 @@
                 <span class="small text-muted">m/s²</span>
             </div>
             <div class="stat-sub">
-                RMS Total: <strong id="valRmsTotal" class="text-white">0.00</strong> m/s²
+                Acceleration RMS: <strong id="valRmsTotal" class="text-white">0.00</strong> m/s²
                 <span id="severityBadge" class="badge-custom badge-healthy ms-1">Zone A: Good</span>
             </div>
         </div>
@@ -216,7 +255,7 @@
         <div class="card h-100">
             <div class="card-header">
                 <span>Vibration Severity Trend</span>
-                <span class="small text-muted" id="severityTrendSubtitle">RMS (m/s² / ISO 10816)</span>
+                <span class="small text-muted" id="severityTrendSubtitle">Velocity RMS (mm/s / ISO 10816)</span>
             </div>
             <div class="card-body p-2">
                 <div id="plotSeverity" class="plot-container-sm"></div>

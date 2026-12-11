@@ -77,6 +77,7 @@ def test_measurement_collection_separate_from_analysis_readiness():
     assert packet["latest_readings"]["temperature"] == 44.1
     assert "bearing_envelope_analysis" in packet
     assert "fault_analysis" in packet
+    assert packet["condition"]["vibration_eval"]["rms_value"] == packet["rms"]["v_rms_total"]
     ms.shutdown()
 
 

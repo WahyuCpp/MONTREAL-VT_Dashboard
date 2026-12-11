@@ -3,11 +3,11 @@ from typing import Dict, Any, Optional
 from config.threshold_config import VIBRATION_SEVERITY_LIMITS
 
 def classify_vibration_severity(
-    total_rms: float,
+    velocity_rms: float,
     thresholds: Optional[Dict[str, float]] = None,
     machine_description: str = "Medium Induction Motor (rigidly mounted)",
 ) -> Dict[str, Any]:
-    """Classify overall vibration severity into standardized ISO zones.
+    """Classify resultant velocity RMS in mm/s into configured ISO guidance zones.
 
     Zones:
         Zone A: Good (newly commissioned machines)
@@ -23,7 +23,7 @@ def classify_vibration_severity(
     zone_b = cfg.get("zone_b_satisfactory", 2.80)
     zone_c = cfg.get("zone_c_unsatisfactory", 4.50)
 
-    val = float(total_rms)
+    val = float(velocity_rms)
 
     if val <= zone_a:
         zone = "Zone A"

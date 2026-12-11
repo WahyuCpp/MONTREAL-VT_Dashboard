@@ -24,7 +24,7 @@ TEMPERATURE_LIMITS = {
 }
 
 # Vibration Severity thresholds (ISO 10816 / 13373 guidance for Class I/II machines)
-# Values represent resultant vibration RMS in m/s^2 (or mm/s if integrated)
+# Values represent resultant velocity RMS in mm/s.
 # These are configurable guidelines, not universal absolutes
 VIBRATION_SEVERITY_LIMITS = {
     "zone_a_good": 1.12,                # Up to 1.12: Good / newly commissioned

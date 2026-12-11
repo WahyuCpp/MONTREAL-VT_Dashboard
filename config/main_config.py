@@ -33,6 +33,12 @@ DEMO_MODE = os.getenv("DEMO_MODE", "True").lower() in ("true", "1", "yes")
 # Default physical sampling rate (Hz) for accelerometer readings
 DEFAULT_SAMPLING_RATE = 1500.0
 
+# Optional ESP32 serial acquisition defaults (port must be configured explicitly or chosen in UI)
+SERIAL_PORT = os.getenv("SERIAL_PORT", "").strip()
+SERIAL_BAUD_RATE = int(os.getenv("SERIAL_BAUD_RATE", "115200"))
+SERIAL_SAMPLING_RATE = float(os.getenv("SERIAL_SAMPLING_RATE", str(DEFAULT_SAMPLING_RATE)))
+SUPPORTED_BAUD_RATES = [9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600]
+
 # Induction Motor Nameplate / Bench Metadata
 MACHINE_CONFIG = {
     "machine_id": "MOTOR_001",

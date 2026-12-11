@@ -254,9 +254,14 @@ Once available, the database can be initialized using the project's SQL scripts 
 1. Run run.ps1
 2. Ctrl+Click on localhost link.
 
-### Firmware (Coming Soon)
+### Firmware & ESP32-S3 Live Serial Acquisition
 
-Firmware can be compiled and uploaded using either Arduino IDE or PlatformIO, subject to the selected microcontroller and hardware configuration.
+1. Flash `firmware/isps/main/montreal_vt_esp32s3.ino` to your ESP32-S3 using Arduino IDE (see `firmware/isps/README.md` for pin mapping, required Arduino libraries, and the NDJSON serial protocol).
+2. Close Arduino Serial Monitor so the serial port is free.
+3. Start the dashboard (`.\run.ps1`) on the same PC connected to the ESP32, switch **Source** to **Live Acquisition (ESP32-S3)**, select the serial port and baud rate (`115200` default), and click **Connect & Start**. The port list refreshes automatically while live mode is selected; use the refresh button to scan immediately.
+4. Optional defaults (`SERIAL_PORT`, `SERIAL_BAUD_RATE`, `SERIAL_SAMPLING_RATE`) can also be configured in `.env` (see `.env.example`).
+
+If the port list is empty, confirm Windows Device Manager shows a COM port for the ESP32 and that the USB cable supports data. Install the USB-to-serial driver required by the board if no COM port appears. The dashboard can only list ports visible to the PC running its Python server.
 
 ## Development Roadmap
 

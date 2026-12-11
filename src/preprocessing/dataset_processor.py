@@ -58,7 +58,7 @@ def process_dataset_file(
     df = fix_duplicates(df)
 
     # 5. Column uniforming
-    df = uniform_columns(df, default_fault_label=fault_code)
+    df = uniform_columns(df, default_fault_label=fault_code, default_rpm=None)
 
     # 6. Determine output file path
     if output_path is not None:

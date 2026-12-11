@@ -19,11 +19,14 @@ const darkLayoutBase = {
 // Rolling trend history buffers
 const maxTrendPoints = 60;
 const historyTime = [];
-const historyRms = [];
+const historyVelocityRms = [];
 const historyCurrent = [];
 const historyTemp = [];
 
 let isPaused = false;
+let activeSourceMode = 'csv';
+let liveStatusPollTimer = null;
+let serialPortsPollTimer = null;
 let ws = null;
 let reconnectTimer = null;
 let lastIngestedTimestamp = null;
@@ -64,13 +67,13 @@ function initPlots() {
     Plotly.newPlot('plotFFT', [traceFftX, traceFftY, traceFftZ], layoutFFT, { responsive: true, displayModeBar: false });
 
     // 3. Severity Trend Plot
-    const traceSev = { x: [], y: [], name: 'RMS Total', mode: 'lines+markers', line: { color: '#38bdf8', width: 2 } };
+    const traceSev = { x: [], y: [], name: 'Velocity RMS', mode: 'lines+markers', line: { color: '#38bdf8', width: 2 } };
     const layoutSev = {
         ...darkLayoutBase,
         margin: { l: 45, r: 15, t: 15, b: 30 },
         showlegend: false,
         xaxis: { ...darkLayoutBase.xaxis, title: { text: 'Time', font: { size: 10 } }, type: 'category', nticks: 6 },
-        yaxis: { ...darkLayoutBase.yaxis, title: { text: 'RMS (m/s²)', font: { size: 10 } } },
+        yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Velocity RMS (mm/s)', font: { size: 10 } } },
         shapes: [
             { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 1.12, y1: 1.12, line: { color: '#22c55e', dash: 'dot', width: 1 } },
             { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 2.80, y1: 2.80, line: { color: '#f59e0b', dash: 'dot', width: 1 } },
@@ -187,6 +190,9 @@ function handleDataPacket(data) {
     const aRmsTot = (rms.a_rms_total !== undefined && rms.a_rms_total !== null && !isNaN(rms.a_rms_total))
         ? Number(rms.a_rms_total)
         : 0.0;
+    const vRmsTot = (rms.v_rms_total !== undefined && rms.v_rms_total !== null && !isNaN(rms.v_rms_total))
+        ? Number(rms.v_rms_total)
+        : 0.0;
     document.getElementById('valRmsTotal').innerText = safeFixed(aRmsTot, 3, '0.00');
 
     // Vibration Severity Indicator
@@ -266,7 +272,7 @@ function handleDataPacket(data) {
     renderMLProbabilities(ml.probabilities || {});
 
     // 3. Update Plots (Oscilloscope, FFT, and Rolling Trends)
-    updatePlots(data, aRmsTot, currVal, tempVal);
+    updatePlots(data, vRmsTot, currVal, tempVal);
 
     // 4. Update Characteristic Frequencies & Rule-Based Faults
     updateCharacteristicFrequencies(data.bearing_frequencies, data.electrical_frequencies);
@@ -307,7 +313,7 @@ function renderMLProbabilities(probs) {
 }
 
 // Fast plot updating using Plotly.react
-function updatePlots(data, totalRms, currVal, tempVal) {
+function updatePlots(data, velocityRms, currVal, tempVal) {
     const wf = data.waveform || {};
     const fft = data.fft || {};
 
@@ -365,26 +371,26 @@ function updatePlots(data, totalRms, currVal, tempVal) {
         }
 
         historyTime.push(timeLabel);
-        historyRms.push(Number(totalRms));
+        historyVelocityRms.push(Number(velocityRms));
         historyCurrent.push(Number(currVal));
         historyTemp.push(Number(tempVal));
 
         if (historyTime.length > maxTrendPoints) {
             historyTime.shift();
-            historyRms.shift();
+            historyVelocityRms.shift();
             historyCurrent.shift();
             historyTemp.shift();
         }
 
         // Render Severity Trend
         Plotly.react('plotSeverity', [
-            { x: historyTime.slice(), y: historyRms.slice(), name: 'RMS Total', mode: 'lines+markers', line: { color: '#38bdf8', width: 2 } }
+            { x: historyTime.slice(), y: historyVelocityRms.slice(), name: 'Velocity RMS', mode: 'lines+markers', line: { color: '#38bdf8', width: 2 } }
         ], {
             ...darkLayoutBase,
             margin: { l: 45, r: 15, t: 15, b: 30 },
             showlegend: false,
             xaxis: { ...darkLayoutBase.xaxis, title: { text: 'Time', font: { size: 10 } }, type: 'category', nticks: 6 },
-            yaxis: { ...darkLayoutBase.yaxis, title: { text: 'RMS (m/s²)', font: { size: 10 } } },
+            yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Velocity RMS (mm/s)', font: { size: 10 } } },
             shapes: [
                 { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 1.12, y1: 1.12, line: { color: '#22c55e', dash: 'dot', width: 1 } },
                 { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 2.80, y1: 2.80, line: { color: '#f59e0b', dash: 'dot', width: 1 } },
@@ -583,19 +589,19 @@ function updateBearingEnvelopeAnalysis(env) {
 // Reset Trend Buffers cleanly
 function clearTrendBuffers() {
     historyTime.length = 0;
-    historyRms.length = 0;
+    historyVelocityRms.length = 0;
     historyCurrent.length = 0;
     historyTemp.length = 0;
     lastIngestedTimestamp = null;
     lastIngestedIndex = -1;
 
     // React with empty data to reset visual traces
-    Plotly.react('plotSeverity', [{ x: [], y: [], name: 'RMS Total', mode: 'lines+markers', line: { color: '#38bdf8', width: 2 } }], {
+    Plotly.react('plotSeverity', [{ x: [], y: [], name: 'Velocity RMS', mode: 'lines+markers', line: { color: '#38bdf8', width: 2 } }], {
         ...darkLayoutBase,
         margin: { l: 45, r: 15, t: 15, b: 30 },
         showlegend: false,
         xaxis: { ...darkLayoutBase.xaxis, title: { text: 'Time', font: { size: 10 } }, type: 'category' },
-        yaxis: { ...darkLayoutBase.yaxis, title: { text: 'RMS (m/s²)', font: { size: 10 } } }
+        yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Velocity RMS (mm/s)', font: { size: 10 } } }
     }, { responsive: true, displayModeBar: false });
 
     Plotly.react('plotCurrent', [{ x: [], y: [], name: 'Current', mode: 'lines', line: { color: '#fbbf24', width: 2 } }], {
@@ -615,10 +621,279 @@ function clearTrendBuffers() {
     }, { responsive: true, displayModeBar: false });
 }
 
+function getSelectedSerialPort() {
+    const portSelect = document.getElementById('serialPortSelect');
+    const customInput = document.getElementById('serialPortCustom');
+    if (!portSelect) return '';
+    if (portSelect.value === '__custom__') {
+        return customInput ? customInput.value.trim() : '';
+    }
+    return portSelect.value.trim();
+}
+
+function renderLiveStatusBanner(statusObj, overrideError = null) {
+    const banner = document.getElementById('liveStatusBanner');
+    const badge = document.getElementById('liveConnectionBadge');
+    const summary = document.getElementById('liveTelemetrySummary');
+    const errEl = document.getElementById('liveErrorText');
+    if (!banner || !badge || !summary || !errEl) return;
+
+    if (activeSourceMode !== 'live') {
+        banner.style.display = 'none';
+        return;
+    }
+
+    banner.style.display = 'block';
+    const st = statusObj || {};
+    const state = st.connection_state || 'disconnected';
+    const portLabel = st.port || getSelectedSerialPort() || 'unselected';
+    const baudLabel = st.baud_rate || (document.getElementById('baudRateSelect')?.value || '115200');
+
+    const badgeMap = {
+        connected: { text: st.is_paused ? 'Paused' : 'Connected', cls: st.is_paused ? 'badge-custom badge-warning' : 'badge-custom badge-healthy' },
+        connecting: { text: 'Connecting...', cls: 'badge-custom badge-info' },
+        reconnecting: { text: 'Reconnecting...', cls: 'badge-custom badge-warning' },
+        error: { text: 'Error', cls: 'badge-custom badge-danger' },
+        disconnected: { text: 'Disconnected', cls: 'badge-custom badge-info' },
+    };
+    const bInfo = badgeMap[state] || badgeMap.disconnected;
+    badge.innerText = bInfo.text;
+    badge.className = bInfo.cls;
+
+    const samples = st.samples_emitted || 0;
+    const malformed = st.malformed_packets || 0;
+    summary.innerText = `Port: ${portLabel} | Baud: ${baudLabel} | Samples: ${samples} | Malformed: ${malformed}`;
+
+    const errMsg = overrideError || st.last_error;
+    if (errMsg) {
+        errEl.innerText = errMsg;
+        errEl.style.display = 'block';
+    } else {
+        errEl.innerText = '';
+        errEl.style.display = 'none';
+    }
+}
+
+async function refreshSerialPorts(preferredPort = null) {
+    const portSelect = document.getElementById('serialPortSelect');
+    const customInput = document.getElementById('serialPortCustom');
+    const baudSelect = document.getElementById('baudRateSelect');
+    const fsInput = document.getElementById('liveSamplingRateInput');
+    const portMessage = document.getElementById('serialPortMessage');
+    if (!portSelect) return;
+
+    try {
+        const res = await fetch('/api/live/ports');
+        if (!res.ok) {
+            throw new Error(`Port scan failed (HTTP ${res.status})`);
+        }
+        const data = await res.json();
+        const prevVal = preferredPort !== null ? preferredPort : portSelect.value;
+        const customVal = prevVal === '__custom__' && customInput ? customInput.value.trim() : '';
+
+        portSelect.innerHTML = '';
+        const ports = Array.isArray(data.ports) ? data.ports : [];
+        if (ports.length === 0) {
+            const emptyOpt = document.createElement('option');
+            emptyOpt.value = '';
+            emptyOpt.innerText = 'No serial ports detected';
+            portSelect.appendChild(emptyOpt);
+        } else {
+            const promptOpt = document.createElement('option');
+            promptOpt.value = '';
+            promptOpt.innerText = 'Select serial port...';
+            portSelect.appendChild(promptOpt);
+            for (const p of ports) {
+                const opt = document.createElement('option');
+                opt.value = p.device;
+                opt.innerText = p.description && p.description !== p.device ? `${p.device} (${p.description})` : p.device;
+                portSelect.appendChild(opt);
+            }
+        }
+
+        const customOpt = document.createElement('option');
+        customOpt.value = '__custom__';
+        customOpt.innerText = 'Custom port...';
+        portSelect.appendChild(customOpt);
+
+        const defaultPort = data.default_port || '';
+        const targetPort = customVal || (prevVal && prevVal !== '__custom__' ? prevVal : '') || defaultPort;
+        if (prevVal === '__custom__' && (!customVal || !ports.some(p => p.device === customVal))) {
+            portSelect.value = '__custom__';
+            if (customInput) customInput.style.display = 'inline-block';
+        } else if (targetPort && Array.from(portSelect.options).some(o => o.value === targetPort)) {
+            portSelect.value = targetPort;
+            if (customInput) customInput.style.display = 'none';
+        } else if (targetPort) {
+            portSelect.value = '__custom__';
+            if (customInput) {
+                if (!customVal) customInput.value = targetPort;
+                customInput.style.display = 'inline-block';
+            }
+        } else {
+            portSelect.value = '';
+            if (customInput) customInput.style.display = 'none';
+        }
+
+        if (portMessage) {
+            portMessage.innerText = ports.length === 0
+                ? 'No serial ports found on the dashboard host. Check the USB data cable and driver, then refresh.'
+                : `Found ${ports.length} serial port${ports.length === 1 ? '' : 's'}. Select one, then click Connect & Start.`;
+            portMessage.className = ports.length === 0 ? 'small text-warning' : 'small text-muted';
+        }
+
+        if (baudSelect && data.default_baud_rate && !baudSelect.dataset.userEdited) {
+            baudSelect.value = String(data.default_baud_rate);
+        }
+        if (fsInput && data.default_sampling_rate && !fsInput.dataset.userEdited) {
+            fsInput.value = String(data.default_sampling_rate);
+        }
+    } catch (e) {
+        console.error('Failed to enumerate serial ports:', e);
+        if (portMessage) {
+            portMessage.innerText = `Could not read serial ports: ${e.message}`;
+            portMessage.className = 'small text-danger';
+        }
+    }
+}
+
+async function refreshLiveStatus() {
+    if (activeSourceMode !== 'live') return;
+    try {
+        const res = await fetch('/api/live/status');
+        if (res.ok) {
+            const st = await res.json();
+            renderLiveStatusBanner(st);
+        }
+    } catch (e) {
+        // quiet
+    }
+}
+
+function updateSourceModeUI() {
+    const isLive = activeSourceMode === 'live';
+    const csvGroup = document.getElementById('csvControlsGroup');
+    const csvSpeedDivider = document.getElementById('csvSpeedDivider');
+    const csvSpeedGroup = document.getElementById('csvSpeedGroup');
+    const liveGroup = document.getElementById('liveControlsGroup');
+    const btnStart = document.getElementById('btnStart');
+    const btnStop = document.getElementById('btnStop');
+
+    if (csvGroup) csvGroup.style.display = isLive ? 'none' : 'flex';
+    if (csvSpeedDivider) csvSpeedDivider.style.display = isLive ? 'none' : 'block';
+    if (csvSpeedGroup) csvSpeedGroup.style.display = isLive ? 'none' : 'flex';
+    if (liveGroup) liveGroup.style.display = isLive ? 'flex' : 'none';
+
+    if (btnStart) btnStart.innerText = isLive ? '▶ Connect & Start' : '▶ Start Replay';
+    if (btnStop) btnStop.innerText = isLive ? '⏹ Disconnect' : '⏹ Stop';
+
+    if (isLive) {
+        renderLiveStatusBanner({ connection_state: 'disconnected' });
+        if (!liveStatusPollTimer) {
+            liveStatusPollTimer = setInterval(refreshLiveStatus, 1500);
+        }
+        if (!serialPortsPollTimer) {
+            serialPortsPollTimer = setInterval(() => refreshSerialPorts(), 3000);
+        }
+    } else {
+        if (liveStatusPollTimer) {
+            clearInterval(liveStatusPollTimer);
+            liveStatusPollTimer = null;
+        }
+        if (serialPortsPollTimer) {
+            clearInterval(serialPortsPollTimer);
+            serialPortsPollTimer = null;
+        }
+        renderLiveStatusBanner(null);
+    }
+}
+
 // Initialize Controls & Event Listeners
 async function setupControls() {
-    // Replay Buttons
+    // Source Mode Switcher (CSV Replay vs Live ESP32 Serial)
+    const sourceSelect = document.getElementById('sourceSelect');
+    if (sourceSelect) {
+        sourceSelect.addEventListener('change', async (e) => {
+            const newMode = e.target.value;
+            activeSourceMode = newMode;
+            isPaused = false;
+            clearTrendBuffers();
+            document.getElementById('btnPause').style.display = 'inline-block';
+            document.getElementById('btnResume').style.display = 'none';
+
+            try {
+                const res = await fetch('/api/control/source', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ source: newMode })
+                });
+                const payload = await res.json();
+                updateSourceModeUI();
+                if (newMode === 'live') {
+                    await refreshSerialPorts(payload.live?.port || null);
+                    renderLiveStatusBanner(payload.live || {});
+                }
+            } catch (err) {
+                updateSourceModeUI();
+                if (newMode === 'live') {
+                    renderLiveStatusBanner({ connection_state: 'error' }, `Failed to switch source: ${err.message}`);
+                }
+            }
+        });
+    }
+
+    const portSelect = document.getElementById('serialPortSelect');
+    const customPortInput = document.getElementById('serialPortCustom');
+    if (portSelect) {
+        portSelect.addEventListener('change', () => {
+            if (customPortInput) {
+                customPortInput.style.display = portSelect.value === '__custom__' ? 'inline-block' : 'none';
+            }
+        });
+    }
+    const btnRefreshPorts = document.getElementById('btnRefreshPorts');
+    if (btnRefreshPorts) {
+        btnRefreshPorts.addEventListener('click', () => refreshSerialPorts());
+    }
+    const baudSelect = document.getElementById('baudRateSelect');
+    if (baudSelect) {
+        baudSelect.addEventListener('change', () => { baudSelect.dataset.userEdited = '1'; });
+    }
+    const fsInput = document.getElementById('liveSamplingRateInput');
+    if (fsInput) {
+        fsInput.addEventListener('change', () => { fsInput.dataset.userEdited = '1'; });
+    }
+
+    // Start / Pause / Resume / Stop / Reset Buttons
     document.getElementById('btnStart').addEventListener('click', async () => {
+        if (activeSourceMode === 'live') {
+            const port = getSelectedSerialPort();
+            const baudRate = parseInt(document.getElementById('baudRateSelect').value, 10) || 115200;
+            const samplingRate = parseFloat(document.getElementById('liveSamplingRateInput').value) || 1500.0;
+            renderLiveStatusBanner({ connection_state: 'connecting', port, baud_rate: baudRate });
+            try {
+                const res = await fetch('/api/control/live', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'start', port, baud_rate: baudRate, sampling_rate: samplingRate })
+                });
+                const payload = await res.json();
+                if (!res.ok) {
+                    isPaused = true;
+                    renderLiveStatusBanner({ connection_state: 'error', port, baud_rate: baudRate }, payload.detail || 'Failed to connect to ESP32.');
+                    return;
+                }
+                isPaused = false;
+                document.getElementById('btnPause').style.display = 'inline-block';
+                document.getElementById('btnResume').style.display = 'none';
+                renderLiveStatusBanner(payload.status || {});
+            } catch (err) {
+                isPaused = true;
+                renderLiveStatusBanner({ connection_state: 'error', port, baud_rate: baudRate }, `Connection request failed: ${err.message}`);
+            }
+            return;
+        }
+
         await fetch('/api/control/replay', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -630,7 +905,8 @@ async function setupControls() {
     });
 
     document.getElementById('btnPause').addEventListener('click', async () => {
-        await fetch('/api/control/replay', {
+        const endpoint = activeSourceMode === 'live' ? '/api/control/live' : '/api/control/replay';
+        await fetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: 'pause' })
@@ -638,10 +914,12 @@ async function setupControls() {
         isPaused = true;
         document.getElementById('btnPause').style.display = 'none';
         document.getElementById('btnResume').style.display = 'inline-block';
+        if (activeSourceMode === 'live') await refreshLiveStatus();
     });
 
     document.getElementById('btnResume').addEventListener('click', async () => {
-        await fetch('/api/control/replay', {
+        const endpoint = activeSourceMode === 'live' ? '/api/control/live' : '/api/control/replay';
+        await fetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: 'resume' })
@@ -649,10 +927,12 @@ async function setupControls() {
         isPaused = false;
         document.getElementById('btnPause').style.display = 'inline-block';
         document.getElementById('btnResume').style.display = 'none';
+        if (activeSourceMode === 'live') await refreshLiveStatus();
     });
 
     document.getElementById('btnStop').addEventListener('click', async () => {
-        await fetch('/api/control/replay', {
+        const endpoint = activeSourceMode === 'live' ? '/api/control/live' : '/api/control/replay';
+        await fetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: 'stop' })
@@ -660,11 +940,13 @@ async function setupControls() {
         isPaused = true;
         document.getElementById('btnPause').style.display = 'none';
         document.getElementById('btnResume').style.display = 'inline-block';
+        if (activeSourceMode === 'live') await refreshLiveStatus();
         // Do NOT clear trend history on stop; preserve history for inspection
     });
 
     document.getElementById('btnReset').addEventListener('click', async () => {
-        await fetch('/api/control/replay', {
+        const endpoint = activeSourceMode === 'live' ? '/api/control/live' : '/api/control/replay';
+        await fetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: 'reset' })
@@ -673,6 +955,7 @@ async function setupControls() {
         clearTrendBuffers();
         document.getElementById('btnPause').style.display = 'inline-block';
         document.getElementById('btnResume').style.display = 'none';
+        if (activeSourceMode === 'live') await refreshLiveStatus();
     });
 
     // Speed Selector
@@ -768,6 +1051,16 @@ async function setupControls() {
             if (st.machine && st.machine.machine_id) {
                 const machBadge = document.getElementById('navMachineBadge');
                 if (machBadge) machBadge.innerText = st.machine.machine_id;
+            }
+            if (st.active_source) {
+                activeSourceMode = st.active_source;
+                const srcSel = document.getElementById('sourceSelect');
+                if (srcSel) srcSel.value = activeSourceMode;
+                updateSourceModeUI();
+                if (activeSourceMode === 'live') {
+                    await refreshSerialPorts(st.live?.port || null);
+                    renderLiveStatusBanner(st.live || {});
+                }
             }
         }
     } catch (e) {}

@@ -59,7 +59,7 @@ class MachineStateManager:
         self,
         current_samples: list,
         temperature_samples: list,
-        total_rms: float,
+        velocity_rms: float,
         rpm: Optional[float] = None,
     ) -> Dict[str, Any]:
         """Perform unified condition evaluation across electrical, thermal, and mechanical parameters."""
@@ -68,7 +68,7 @@ class MachineStateManager:
 
         current_eval = self.current_monitor.evaluate(current_samples, machine_state=state)
         temp_eval = self.temp_monitor.evaluate(temperature_samples)
-        vib_eval = classify_vibration_severity(total_rms)
+        vib_eval = classify_vibration_severity(velocity_rms)
 
         # Determine overall alarm status
         active_warnings = []

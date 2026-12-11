@@ -8,6 +8,7 @@ from src.preprocessing.missing_value_fix import fix_missing_values
 from src.preprocessing.outlier_fix import fix_outliers
 from src.preprocessing.duplicate_fix import fix_duplicates
 from src.preprocessing.column_uniforming import uniform_columns
+from src.preprocessing.dataset_processor import process_dataset_file
 
 def test_fault_class_detection():
     """Verify class extraction based on parent folder names."""
@@ -62,4 +63,23 @@ def test_column_uniforming_order_and_types():
     assert list(uniformed.columns) == expected_cols
     assert uniformed["fault_label"].iloc[0] == "OB"
     assert uniformed["rpm"].iloc[0] == 1450.0
+
+
+def test_process_dataset_without_rpm(tmp_path):
+    source_dir = tmp_path / "healthy"
+    source_dir.mkdir()
+    source_path = source_dir / "sample.csv"
+    output_path = tmp_path / "processed.csv"
+    pd.DataFrame({
+        "timestamp": ["2026-07-12 13:15:00.000", "2026-07-12 13:15:00.001"],
+        "x": [0.1, 0.2],
+        "y": [0.3, 0.4],
+        "z": [9.8, 9.9],
+    }).to_csv(source_path, index=False)
+
+    processed = process_dataset_file(source_path, output_path=output_path)
+
+    assert "rpm" not in processed.columns
+    assert "rpm" not in pd.read_csv(output_path).columns
+    assert processed["fault_label"].eq("A").all()
 

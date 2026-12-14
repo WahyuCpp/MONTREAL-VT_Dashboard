@@ -27,9 +27,9 @@ TEMPERATURE_LIMITS = {
 # Values represent resultant velocity RMS in mm/s.
 # These are configurable guidelines, not universal absolutes
 VIBRATION_SEVERITY_LIMITS = {
-    "zone_a_good": 1.12,                # Up to 1.12: Good / newly commissioned
-    "zone_b_satisfactory": 2.80,        # 1.12 - 2.80: Satisfactory for continuous operation
-    "zone_c_unsatisfactory": 4.50,      # 2.80 - 4.50: Unsatisfactory / restricted operation
+    "zone_a_good": 0.71,                # Up to 0.71: Good / newly commissioned
+    "zone_b_satisfactory": 1.80,        # 0.71 - 1.80: Satisfactory for continuous operation
+    "zone_c_unsatisfactory": 4.50,      # 1.80 - 4.50: Unsatisfactory / restricted operation
     "zone_d_unacceptable": 4.50,        # > 4.50: Unacceptable / damage risk
 }
 

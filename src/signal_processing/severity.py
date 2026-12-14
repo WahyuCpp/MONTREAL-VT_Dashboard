@@ -19,8 +19,8 @@ def classify_vibration_severity(
         Dictionary with zone, severity level, color indicator, and disclaimer.
     """
     cfg = thresholds or VIBRATION_SEVERITY_LIMITS
-    zone_a = cfg.get("zone_a_good", 1.12)
-    zone_b = cfg.get("zone_b_satisfactory", 2.80)
+    zone_a = cfg.get("zone_a_good", 0.71)
+    zone_b = cfg.get("zone_b_satisfactory", 1.80)
     zone_c = cfg.get("zone_c_unsatisfactory", 4.50)
 
     val = float(velocity_rms)

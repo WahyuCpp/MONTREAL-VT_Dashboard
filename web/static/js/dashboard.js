@@ -75,8 +75,8 @@ function initPlots() {
         xaxis: { ...darkLayoutBase.xaxis, title: { text: 'Time', font: { size: 10 } }, type: 'category', nticks: 6 },
         yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Velocity RMS (mm/s)', font: { size: 10 } } },
         shapes: [
-            { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 1.12, y1: 1.12, line: { color: '#22c55e', dash: 'dot', width: 1 } },
-            { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 2.80, y1: 2.80, line: { color: '#f59e0b', dash: 'dot', width: 1 } },
+            { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 0.71, y1: 0.71, line: { color: '#22c55e', dash: 'dot', width: 1 } },
+            { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 1.80, y1: 1.80, line: { color: '#f59e0b', dash: 'dot', width: 1 } },
             { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 4.50, y1: 4.50, line: { color: '#ef4444', dash: 'dot', width: 1 } },
         ]
     };
@@ -392,8 +392,8 @@ function updatePlots(data, velocityRms, currVal, tempVal) {
             xaxis: { ...darkLayoutBase.xaxis, title: { text: 'Time', font: { size: 10 } }, type: 'category', nticks: 6 },
             yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Velocity RMS (mm/s)', font: { size: 10 } } },
             shapes: [
-                { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 1.12, y1: 1.12, line: { color: '#22c55e', dash: 'dot', width: 1 } },
-                { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 2.80, y1: 2.80, line: { color: '#f59e0b', dash: 'dot', width: 1 } },
+                { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 0.71, y1: 0.71, line: { color: '#22c55e', dash: 'dot', width: 1 } },
+                { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 1.80, y1: 1.80, line: { color: '#f59e0b', dash: 'dot', width: 1 } },
                 { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 4.50, y1: 4.50, line: { color: '#ef4444', dash: 'dot', width: 1 } },
             ]
         }, { responsive: true, displayModeBar: false });

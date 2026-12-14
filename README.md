@@ -12,7 +12,7 @@ Four machine learning approach are planned to be implemented on this project:
 
 - **Decision Tree:** Faults classification
 - **K-Nearest Neighbors (KNN):** Faults classification
-- **Linear Regression:** Models historical condition indicators to estimate degradation trends and remaining useful life.
+<!-- - **Linear Regression:** Models historical condition indicators to estimate degradation trends and remaining useful life. -->
 
 The project is currently **under active development**. 
 
@@ -21,12 +21,13 @@ The project is currently **under active development**.
 
 | Layer | Technology | Purpose |
 |---|---|---|
-| Embedded Firmware | C, C++, Arduino (`.ino`) | Sensor acquisition and embedded processing |
-| Development Environment | Arduino IDE, PlatformIO | Firmware development and deployment |
-| Database | MySQL, SQL | Structured storage of sensor measurements |
+| Embedded Firmware | C, C++, Arduino (`.ino`) | Firmware initialization, sensor data acquisition, system protection and logic |
+| Development Environment | Arduino IDE | Firmware development and deployment |
+| Database | MySQL | Structured storage of sensor measurements |
 | Data Processing | Python, Pandas, NumPy | Data cleaning and feature preparation |
 | Data Visualization | Matplotlib, Seaborn | Exploratory data analysis |
-| Machine Learning | Scikit-learn | KNN classification and linear regression |
+| Machine Learning Classification | Scikit-learn | KNN, Decision Tree |
+| Machine Learning Prediction | Scikit-learn | Linear Regression
 | Frontend | JavaScript, HTML, CSS, npm | Web interface and monitoring dashboard |
 | Backend | To be determined | Database access and application API |
 
@@ -69,7 +70,6 @@ The proposed system follows a modular architecture:
                    npm / JS
 ```
 
-This architecture represents the intended implementation and is subject to revision during development.
 
 ## Core Modules
 

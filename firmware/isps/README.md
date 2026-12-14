@@ -16,9 +16,9 @@ This directory contains the ESP32-S3 Arduino firmware sketch (`main/montreal_vt_
 
 | Field | Type | Unit | Required | Description |
 |---|---|---|---|---|
-| `x` | float | m/s² | Yes | Vibration acceleration along X-axis |
-| `y` | float | m/s² | Yes | Vibration acceleration along Y-axis |
-| `z` | float | m/s² | Yes | Vibration acceleration along Z-axis |
+| `x` | float | mm/s² | Yes | Vibration acceleration along X-axis |
+| `y` | float | mm/s² | Yes | Vibration acceleration along Y-axis |
+| `z` | float | mm/s² | Yes | Vibration acceleration along Z-axis |
 | `current` | float | A | Optional | RMS motor line current (SCT-013-005); defaults to `0.0` if omitted |
 | `temperature` | float | °C | Optional | Casing temperature (DS18B20); defaults to `0.0` if omitted |
 | `rpm` | float \| null | RPM | Optional | Optical tachometer speed; `null` if unavailable |

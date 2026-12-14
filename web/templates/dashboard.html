@@ -255,7 +255,7 @@
         <div class="card h-100">
             <div class="card-header">
                 <span>Vibration Severity Trend</span>
-                <span class="small text-muted" id="severityTrendSubtitle">Velocity RMS (mm/s / ISO 10816)</span>
+                <span class="small text-muted" id="severityTrendSubtitle">Velocity RMS (mm/s)</span>
             </div>
             <div class="card-body p-2">
                 <div id="plotSeverity" class="plot-container-sm"></div>
@@ -268,7 +268,7 @@
         <div class="card h-100">
             <div class="card-header">
                 <span>Motor Current Trend</span>
-                <span class="small text-muted">Limit: >0.5 A (Demo)</span>
+                <!-- <span class="small text-muted">Limit: 0.5 (A)</span> -->
             </div>
             <div class="card-body p-2">
                 <div id="plotCurrent" class="plot-container-sm"></div>
@@ -281,7 +281,7 @@
         <div class="card h-100">
             <div class="card-header">
                 <span>Casing Temperature Trend</span>
-                <!-- <span class="small text-muted">Limit: 70 °C</span> -->
+                <!-- <span class="small text-muted">Limit: 70 (°C)</span> -->
             </div>
             <div class="card-body p-2">
                 <div id="plotTemperature" class="plot-container-sm"></div>
@@ -313,11 +313,11 @@
                         <tr><td>1× fr</td><td>Shaft Rotational</td><td id="freq1x">24.17</td><td id="source1x" class="small text-muted">Operating</td></tr>
                         <tr><td>2× fr</td><td>2nd Shaft Harmonic</td><td id="freq2x">48.33</td><td id="source2x" class="small text-muted">Operating</td></tr>
                         <tr><td>3× fr</td><td>3rd Shaft Harmonic</td><td id="freq3x">72.50</td><td id="source3x" class="small text-muted">Operating</td></tr>
-                        <tr><td>BPFO</td><td>Outer-Race Defect</td><td id="freqBPFO">86.53</td><td id="sourceBPFO" class="small text-muted">Kinematic</td></tr>
+                        <!-- <tr><td>BPFO</td><td>Outer-Race Defect</td><td id="freqBPFO">86.53</td><td id="sourceBPFO" class="small text-muted">Kinematic</td></tr>
                         <tr><td>BPFI</td><td>Inner-Race Defect</td><td id="freqBPFI">130.97</td><td id="sourceBPFI" class="small text-muted">Kinematic</td></tr>
                         <tr><td>BSF</td><td>Ball Spin Defect</td><td id="freqBSF">56.78</td><td id="sourceBSF" class="small text-muted">Kinematic</td></tr>
                         <tr><td>FTF</td><td>Fundamental Train / Cage</td><td id="freqFTF">9.61</td><td id="sourceFTF" class="small text-muted">Kinematic</td></tr>
-                        <tr><td>f_pp</td><td>Pole-Pass Frequency</td><td id="freqPP">6.67</td><td id="sourcePP" class="small text-muted">Electrical</td></tr>
+                        <tr><td>f_pp</td><td>Pole-Pass Frequency</td><td id="freqPP">6.67</td><td id="sourcePP" class="small text-muted">Electrical</td></tr> -->
                     </tbody>
                 </table>
                 <div class="small text-muted mt-2 d-flex justify-content-between align-items-center">
@@ -366,7 +366,7 @@
     <div class="col-lg-6">
         <div class="card h-100">
             <div class="card-header">
-                <span>Bearing Fault Analysis (Hilbert Envelope Demodulation)</span>
+                <span>Bearing Fault Analysis</span>
                 <span id="envOverallBadge" class="badge-custom badge-healthy">Nominal</span>
             </div>
             <div class="card-body p-2">

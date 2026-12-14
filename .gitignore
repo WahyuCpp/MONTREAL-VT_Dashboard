@@ -192,5 +192,6 @@ BACKLOG.md
 #UNNECESSARY
 #======================================
 #.pdf
-pytest.ini
+# pytest.ini
 setup.ps1
+requirements.txt

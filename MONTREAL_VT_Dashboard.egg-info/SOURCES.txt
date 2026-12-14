@@ -67,6 +67,7 @@ tests/test_api_integration.py
 tests/test_bearing_envelope_analysis.py
 tests/test_bearing_frequency.py
 tests/test_esp32_live_acquisition.py
+tests/test_fault_frequency.py
 tests/test_fft.py
 tests/test_ml_pipeline.py
 tests/test_monitoring_trends.py

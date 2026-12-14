@@ -40,13 +40,17 @@ def analyze_fault_frequencies(
 
     # Detect prominent spectral peaks
     if len(mag_arr) > 0 and np.max(mag_arr) > 0:
-        prominence = max(0.01, float(np.mean(mag_arr) + 1.5 * np.std(mag_arr)))
+        prominence = float(np.mean(mag_arr) + 1.5 * np.std(mag_arr))
         peak_indices, _ = find_peaks(mag_arr, height=prominence, distance=3)
         detected_peaks = [
             (float(freq_arr[idx]), float(mag_arr[idx])) for idx in peak_indices
         ]
     else:
         detected_peaks = []
+
+    frequency_steps = np.diff(freq_arr)
+    positive_steps = frequency_steps[frequency_steps > 0]
+    frequency_resolution = float(np.min(positive_steps)) if positive_steps.size else 0.0
 
     # Compile target theoretical frequencies to inspect
     targets = []
@@ -83,7 +87,10 @@ def analyze_fault_frequencies(
 
         # Scan detected spectral peaks
         for det_f, det_amp in detected_peaks:
-            allowed_tol = expected_f * (tolerance_percent / 100.0)
+            allowed_tol = max(
+                expected_f * (tolerance_percent / 100.0),
+                frequency_resolution / 2.0,
+            )
             diff = abs(det_f - expected_f)
             if diff <= allowed_tol and diff < min_diff:
                 min_diff = diff

@@ -334,7 +334,13 @@ class MonitoringService:
         # 4. Existing rule-based fault-frequency matching (shaft harmonics & preliminary indications)
         fault_analysis = analyze_fault_frequencies(
             freqs=fft_data.get("frequency", []),
-            magnitudes=fft_data.get("magnitude_x", []),
+            magnitudes=np.maximum.reduce(
+                [
+                    fft_data.get("magnitude_x", []),
+                    fft_data.get("magnitude_y", []),
+                    fft_data.get("magnitude_z", []),
+                ]
+            ).tolist(),
             bearing_info=bearing_freqs,
             electrical_info=electrical_freqs,
             tolerance_percent=FAULT_FREQUENCY_CONFIG.get("frequency_tolerance_percent", 3.0),

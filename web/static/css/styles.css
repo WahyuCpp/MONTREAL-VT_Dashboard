@@ -88,6 +88,8 @@ body {
     letter-spacing: 0.5px;
     color: var(--text-muted);
     margin-bottom: 0.25rem;
+    font-family: "Calibri", sans-serif;
+    font-weight: bold;
 }
 
 .stat-value {
@@ -101,6 +103,7 @@ body {
     font-size: 0.75rem;
     color: var(--text-muted);
     margin-top: 0.2rem;
+    place-items: center;
 }
 
 /* Status Badges */
@@ -144,8 +147,8 @@ body {
 .btn-start:hover { background-color: #00d680; }
 .btn-pause { background-color: #b45309; color: white; }
 .btn-pause:hover { background-color: #d97706; }
-.btn-stop { background-color: #a102d4; color: white; }
-.btn-stop:hover { background-color: #9a41b7; }
+.btn-stop { background-color: #d40202; color: white; }
+.btn-stop:hover { background-color: #ff0000; }
 .btn-reset { background-color: #475569; color: white; }
 .btn-reset:hover { background-color: #64748b; }
 
@@ -238,4 +241,8 @@ body {
 .nav-pills .nav-link.active {
     background-color: #2563eb;
     color: #ffffff;
+}
+
+.text-muted {
+    color: #fff;
 }

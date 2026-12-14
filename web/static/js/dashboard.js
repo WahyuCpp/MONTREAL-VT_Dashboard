@@ -50,7 +50,7 @@ function initPlots() {
     const layoutTime = {
         ...darkLayoutBase,
         xaxis: { ...darkLayoutBase.xaxis, title: { text: 'Time (ms)', font: { size: 10 } } },
-        yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Acceleration (m/s²)', font: { size: 10 } } }
+        yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Acceleration (mm/s²)', font: { size: 10 } } }
     };
     Plotly.newPlot('plotTimeDomain', [traceX, traceY, traceZ], layoutTime, { responsive: true, displayModeBar: false });
 
@@ -62,7 +62,7 @@ function initPlots() {
     const layoutFFT = {
         ...darkLayoutBase,
         xaxis: { ...darkLayoutBase.xaxis, range: [0, 500], title: { text: 'Frequency (Hz)', font: { size: 10 } } },
-        yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Amplitude (m/s²)', font: { size: 10 } } }
+        yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Amplitude (mm/s²)', font: { size: 10 } } }
     };
     Plotly.newPlot('plotFFT', [traceFftX, traceFftY, traceFftZ], layoutFFT, { responsive: true, displayModeBar: false });
 
@@ -465,6 +465,17 @@ function updatePotentialFaults(fa) {
             <tr>
                 <td>Buffering...</td>
                 <td>Collecting window samples for spectral peak detection</td>
+                <td><span class="badge-custom badge-info">Buffering</span></td>
+            </tr>
+        `;
+        return;
+    }
+
+    if (fa.status === 'Insufficient spectral data') {
+        tableBody.innerHTML = `
+            <tr>
+                <td>Insufficient FFT data</td>
+                <td>Collecting more samples for spectral peak detection</td>
                 <td><span class="badge-custom badge-info">Buffering</span></td>
             </tr>
         `;
@@ -1304,4 +1315,5 @@ document.addEventListener('DOMContentLoaded', () => {
     initPlots();
     setupControls();
     connectWebSocket();
+    fetchLatestData();
 });

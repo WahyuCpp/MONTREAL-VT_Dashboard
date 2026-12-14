@@ -20,8 +20,8 @@
     <div class="d-flex align-items-center gap-2 flex-wrap">
         <label class="small text-muted mb-0">Source:</label>
         <select id="sourceSelect" class="form-select-dark">
-            <option value="csv" selected>CSV Simulation (Replay)</option>
-            <option value="live">Live Acquisition (ESP32-S3)</option>
+            <option value="csv" selected>Simulation and Replay</option>
+            <option value="live">Live Acquisition</option>
         </select>
 
         <div id="csvControlsGroup" class="d-flex align-items-center gap-2">
@@ -43,7 +43,7 @@
             </select>
             <input type="text" id="serialPortCustom" class="form-select-dark" style="display: none; width: 140px;" placeholder="e.g. COM4 or /dev/ttyUSB0">
             <button type="button" id="btnRefreshPorts" class="control-btn btn-reset" style="padding: 0.35rem 0.6rem;" title="Refresh available serial ports">↻</button>
-            <span id="serialPortMessage" class="small text-muted">Ports are read from the dashboard host.</span>
+            <!-- <span id="serialPortMessage" class="small text-muted">Ports are read from the dashboard host.</span> -->
 
             <label class="small text-muted mb-0" for="baudRateSelect">Baud:</label>
             <select id="baudRateSelect" class="form-select-dark">
@@ -71,7 +71,7 @@
             <option value="0.5">0.5×</option>
             <option value="1.0" selected>1.0×</option>
             <option value="2.0">2.0×</option>
-            <option value="max">Max (Test)</option>
+            <!-- <option value="max">Max (Test)</option> -->
         </select>
     </div>
 
@@ -309,7 +309,7 @@
                             <th>Source</th>
                         </tr>
                     </thead>
-                    <tbody id="bearingFreqTable">
+                    <tbody id="updateCharacteristicFrequencies">
                         <tr><td>1× fr</td><td>Shaft Rotational</td><td id="freq1x">24.17</td><td id="source1x" class="small text-muted">Operating</td></tr>
                         <tr><td>2× fr</td><td>2nd Shaft Harmonic</td><td id="freq2x">48.33</td><td id="source2x" class="small text-muted">Operating</td></tr>
                         <tr><td>3× fr</td><td>3rd Shaft Harmonic</td><td id="freq3x">72.50</td><td id="source3x" class="small text-muted">Operating</td></tr>
@@ -332,7 +332,7 @@
     <div class="col-lg-6">
         <div class="card h-100">
             <div class="card-header">
-                <span>Shaft Harmonics & Spectral Signatures (Rule-Based)</span>
+                <span>Shaft Harmonics & Spectral Signatures</span>
                 <span class="small text-muted">FFT Peak Matching</span>
             </div>
             <div class="card-body p-2">
@@ -353,7 +353,7 @@
                     </tbody>
                 </table>
                 <div class="disclaimer-box" id="ruleDisclaimer">
-                    Rule-based diagnostic indication only. Requires validation with machine operating condition and ML/model results.
+                    Fault frequency signatures based on ISO 13373-1
                 </div>
             </div>
         </div>
@@ -572,6 +572,8 @@
                     </div>
                 </div>
 
+                <!-- No RPM data setup -->
+                 
                 <!-- Live Preview Calculations Box -->
                 <div class="mt-3 p-2 rounded" style="background: rgba(15, 23, 42, 0.8); border: 1px solid #334155;">
                     <div class="d-flex justify-content-between align-items-center mb-1">

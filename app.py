@@ -80,7 +80,11 @@ async def page_dashboard(request: Request):
     return templates.TemplateResponse(
         request=request,
         name="dashboard.html",
-        context={"active_page": "dashboard", "machine": monitoring_service.config_manager.config},
+        context={
+            "active_page": "dashboard",
+            "machine": monitoring_service.config_manager.config,
+            "machine_calculations": monitoring_service.config_manager.calculate_frequencies(),
+        },
     )
 
 

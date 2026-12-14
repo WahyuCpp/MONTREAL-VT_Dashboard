@@ -1,6 +1,7 @@
 """Unit tests for bearing envelope demodulation analysis."""
 import pytest
 import numpy as np
+from scipy import signal as sp_signal
 
 from src.signal_processing.bearing_envelope_analysis import (
     analyze_bearing_envelope,
@@ -162,4 +163,51 @@ def test_filter_band_exceeding_nyquist():
     assert "exceeds Nyquist" in result["message"]
     assert result["overall_condition"] == "Invalid Filter Band"
     assert len(result["limitations"]) > 0
+
+
+def test_analysis_returns_consistent_filtered_signal_envelope_and_spectrum():
+    fs = 1500.0
+    sample_count = 1024
+    time = np.arange(sample_count) / fs
+    signal = (
+        np.sin(2.0 * np.pi * 300.0 * time)
+        + 0.5 * np.sin(2.0 * np.pi * 30.0 * time)
+    )
+
+    result = analyze_bearing_envelope(
+        signal,
+        sampling_rate=fs,
+        bearing_frequencies={},
+        filter_band=(250.0, 350.0),
+    )
+
+    assert result["status"] == "evaluated"
+    assert result["filter_band"] == [250.0, 350.0]
+    assert len(result["time_seconds"]) == sample_count
+    assert len(result["filtered_signal"]) == sample_count
+    assert len(result["envelope"]) == sample_count
+    assert np.allclose(result["time_seconds"], np.arange(sample_count) / fs)
+    assert np.allclose(result["envelope"], np.abs(sp_signal.hilbert(result["filtered_signal"])))
+    assert np.allclose(
+        result["envelope_spectrum"]["frequency"],
+        np.fft.rfftfreq(sample_count, d=1.0 / fs),
+    )
+    assert len(result["envelope_spectrum"]["frequency"]) == len(
+        result["envelope_spectrum"]["magnitude"]
+    )
+    assert np.std(result["filtered_signal"]) > 0.5
+
+
+@pytest.mark.parametrize("filter_band", [(100.0, 100.0), (float("nan"), 300.0), (100.0, float("inf"))])
+def test_invalid_filter_limits_return_explicit_unavailable_state(filter_band):
+    result = analyze_bearing_envelope(
+        np.ones(256),
+        sampling_rate=1500.0,
+        bearing_frequencies={},
+        filter_band=filter_band,
+    )
+
+    assert result["status"] == "invalid_filter_band"
+    assert result["overall_condition"] == "Invalid Filter Band"
+    assert result["envelope_spectrum"] == {"frequency": [], "magnitude": []}
 

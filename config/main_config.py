@@ -31,7 +31,7 @@ for directory in [
 DEMO_MODE = os.getenv("DEMO_MODE", "True").lower() in ("true", "1", "yes")
 
 # Default physical sampling rate (Hz) for accelerometer readings
-DEFAULT_SAMPLING_RATE = 1500.0
+DEFAULT_SAMPLING_RATE = 3200.0 #Hz
 
 # Optional ESP32 serial acquisition defaults (port must be configured explicitly or chosen in UI)
 SERIAL_PORT = os.getenv("SERIAL_PORT", "").strip()

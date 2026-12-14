@@ -11,7 +11,7 @@ from src.utils.logger import get_logger
 
 logger = get_logger("envelope_analysis", "application.log")
 
-DEFAULT_FILTER_BAND = (100.0, 500.0) ## Band-pass frequencies for envelope analysis (Hz)
+DEFAULT_FILTER_BAND = (100.0, 450.0)
 MIN_ENVELOPE_SAMPLES = 64
 DEFAULT_TOLERANCE_PERCENT = 3.0
 DEFAULT_MIN_PROMINENCE = 0.002
@@ -82,7 +82,7 @@ def analyze_bearing_envelope(
         }
 
     fs = float(sampling_rate)
-    if fs <= 0.0:
+    if not np.isfinite(fs) or fs <= 0.0:
         return {
             "status": "insufficient_data",
             "message": f"Invalid sampling frequency: {fs} Hz",
@@ -101,18 +101,40 @@ def analyze_bearing_envelope(
         high_f = min(0.40 * fs, f_nyquist * 0.90)
         band = (low_f, high_f)
     else:
-        band = (float(filter_band[0]), float(filter_band[1]))
+        try:
+            if len(filter_band) != 2:
+                raise ValueError
+            band = (float(filter_band[0]), float(filter_band[1]))
+        except (TypeError, ValueError, IndexError):
+            return {
+                "status": "invalid_filter_band",
+                "message": "Filter band must contain finite low and high frequency limits.",
+                "nyquist_frequency": f_nyquist,
+                "bearings": {},
+                "envelope_spectrum": {"frequency": [], "magnitude": []},
+                "overall_condition": "Invalid Filter Band",
+                "limitations": hardware_notes,
+            }
 
     f_low, f_high = band
 
-    if f_low <= 0 or f_high <= f_low or f_high >= f_nyquist:
+    if (
+        not np.isfinite(f_low)
+        or not np.isfinite(f_high)
+        or f_low <= 0
+        or f_high <= f_low
+        or f_high >= f_nyquist
+    ):
         return {
             "status": "invalid_filter_band",
             "message": (
                 f"Filter band [{f_low:.1f}, {f_high:.1f}] Hz exceeds Nyquist frequency {f_nyquist:.1f} Hz. "
                 "Hardware sampling rate cannot support this analysis band."
             ),
-            "filter_band": [f_low, f_high],
+            "filter_band": [
+                f_low if np.isfinite(f_low) else None,
+                f_high if np.isfinite(f_high) else None,
+            ],
             "nyquist_frequency": f_nyquist,
             "bearings": {},
             "envelope_spectrum": {"frequency": [], "magnitude": []},
@@ -131,25 +153,30 @@ def analyze_bearing_envelope(
     order = 3
     # Ensure signal length exceeds padlen for filtfilt
     # padlen for filtfilt with butter order 3 is 3 * (order + 1) = 12
-    norm_low = max(0.001, f_low / f_nyquist)
-    norm_high = min(0.999, f_high / f_nyquist)
+    norm_low = f_low / f_nyquist
+    norm_high = f_high / f_nyquist
 
     try:
         b, a = sp_signal.butter(order, [norm_low, norm_high], btype="bandpass")
-        padlen = 3 * max(len(a), len(b))
-        if len(sig_centered) <= padlen:
-            filtered_signal = sig_centered
-        else:
-            filtered_signal = sp_signal.filtfilt(b, a, sig_centered)
-    except Exception as e:
-        logger.warning("Band-pass filter error: %s. Using centered raw signal.", e)
-        filtered_signal = sig_centered
+        filtered_signal = sp_signal.filtfilt(b, a, sig_centered)
+    except (ValueError, FloatingPointError) as e:
+        logger.warning("Band-pass filter failed: %s", e)
+        return {
+            "status": "filter_error",
+            "message": f"Band-pass filtering failed: {e}",
+            "filter_band": [f_low, f_high],
+            "nyquist_frequency": f_nyquist,
+            "bearings": {},
+            "envelope_spectrum": {"frequency": [], "magnitude": []},
+            "overall_condition": "Analysis Unavailable",
+            "limitations": hardware_notes,
+        }
 
     # Step 4: Analytic Signal & Envelope via Hilbert Transform
     try:
         analytic_signal = sp_signal.hilbert(filtered_signal)
         envelope = np.abs(analytic_signal)
-    except Exception as e:
+    except (ValueError, FloatingPointError) as e:
         logger.error("Hilbert transform failed: %s", e)
         return {
             "status": "insufficient_data",
@@ -175,6 +202,8 @@ def analyze_bearing_envelope(
     env_mags = (2.0 / n_pts) * np.abs(fft_result)
     if len(env_mags) > 0:
         env_mags[0] = env_mags[0] / 2.0  # DC bin
+        if n_pts % 2 == 0 and len(env_mags) > 1:
+            env_mags[-1] = env_mags[-1] / 2.0  # Nyquist bin
 
     # Step 6: Peak Detection in Envelope Spectrum
     mean_noise = float(np.mean(env_mags)) if len(env_mags) > 0 else 0.0
@@ -317,22 +346,21 @@ def analyze_bearing_envelope(
                 "evidence": f"No spectral peaks detected within ±{tol_hz:.2f} Hz of {exp_f:.2f} Hz.",
             }
 
-    # Decimate envelope spectrum for web rendering (up to 256 points)
-    max_spec_pts = 256
-    step = max(1, len(env_freqs) // max_spec_pts)
-
     return {
         "status": "evaluated",
         "sampling_rate": fs,
         "nyquist_frequency": round(f_nyquist, 2),
-        "filter_band": [round(f_low, 1), round(f_high, 1)],
+        "filter_band": [round(f_low, 3), round(f_high, 3)],
         "shaft_frequency": round(fr, 2) if fr else None,
         "tolerance_percent": tolerance_percent,
         "bearings": bearing_results,
         "overall_condition": "Defect Indication" if any_defect_detected else "Normal",
+        "time_seconds": (np.arange(n_pts, dtype=np.float64) / fs).tolist(),
+        "filtered_signal": filtered_signal.tolist(),
+        "envelope": envelope.tolist(),
         "envelope_spectrum": {
-            "frequency": [round(float(f), 2) for f in env_freqs[::step]],
-            "magnitude": [round(float(m), 5) for m in env_mags[::step]],
+            "frequency": env_freqs.tolist(),
+            "magnitude": env_mags.tolist(),
         },
         "limitations": hardware_notes,
     }

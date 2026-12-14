@@ -66,7 +66,23 @@ function initPlots() {
     };
     Plotly.newPlot('plotFFT', [traceFftX, traceFftY, traceFftZ], layoutFFT, { responsive: true, displayModeBar: false });
 
-    // 3. Severity Trend Plot
+    // 3. Bearing envelope plots
+    const emptyBearingLayout = (title, yTitle) => ({
+        ...darkLayoutBase,
+        showlegend: false,
+        xaxis: { ...darkLayoutBase.xaxis, title: { text: title, font: { size: 10 } } },
+        yaxis: { ...darkLayoutBase.yaxis, title: { text: yTitle, font: { size: 10 } } },
+        annotations: [{
+            text: 'No bearing-analysis data available yet',
+            xref: 'paper', yref: 'paper', x: 0.5, y: 0.5,
+            showarrow: false, font: { color: '#94a3b8', size: 11 }
+        }]
+    });
+    Plotly.newPlot('plotBearingFiltered', [], emptyBearingLayout('Time (s)', 'Acceleration (m/s²)'), { responsive: true, displayModeBar: false });
+    Plotly.newPlot('plotBearingEnvelope', [], emptyBearingLayout('Time (s)', 'Envelope (m/s²)'), { responsive: true, displayModeBar: false });
+    Plotly.newPlot('plotBearingEnvelopeFFT', [], emptyBearingLayout('Frequency (Hz)', 'Amplitude (m/s²)'), { responsive: true, displayModeBar: false });
+
+    // 4. Severity Trend Plot
     const traceSev = { x: [], y: [], name: 'Velocity RMS', mode: 'lines+markers', line: { color: '#38bdf8', width: 2 } };
     const layoutSev = {
         ...darkLayoutBase,
@@ -82,7 +98,7 @@ function initPlots() {
     };
     Plotly.newPlot('plotSeverity', [traceSev], layoutSev, { responsive: true, displayModeBar: false });
 
-    // 4. Current Trend Plot
+    // 5. Current Trend Plot
     const traceCurr = { x: [], y: [], name: 'Current', mode: 'lines', line: { color: '#fbbf24', width: 2 } };
     const layoutCurr = {
         ...darkLayoutBase,
@@ -96,7 +112,7 @@ function initPlots() {
     };
     Plotly.newPlot('plotCurrent', [traceCurr], layoutCurr, { responsive: true, displayModeBar: false });
 
-    // 5. Temperature Trend Plot
+    // 6. Temperature Trend Plot
     const traceTemp = { x: [], y: [], name: 'Temp', mode: 'lines', line: { color: '#f87171', width: 2 } };
     const layoutTemp = {
         ...darkLayoutBase,
@@ -163,8 +179,8 @@ function scheduleReconnect() {
 }
 
 // REST Fallback fetch
-async function fetchLatestData() {
-    if (isPaused) return;
+async function fetchLatestData(force = false) {
+    if (isPaused && !force) return;
     try {
         const res = await fetch('/api/data/latest');
         if (res.ok) {
@@ -279,7 +295,8 @@ function handleDataPacket(data) {
     updatePotentialFaults(data.fault_analysis);
 
     // 5. Update Bearing Envelope Analysis Panel (Hilbert Demodulation)
-    updateBearingEnvelopeAnalysis(data.bearing_envelope_analysis);
+    updateBearingEnvelopeAnalysis(data.bearing_envelope_analysis, data.bearing_frequencies);
+    updateBearingPlots(data.bearing_envelope_analysis, data.bearing_frequencies);
 }
 
 // Render ML class probabilities
@@ -428,30 +445,162 @@ function updatePlots(data, velocityRms, currVal, tempVal) {
     }
 }
 
+function updateBearingPlots(env, bearingFrequencies) {
+    const status = env && env.status;
+    const errorMessage = env && env.message
+        ? env.message
+        : (status === 'insufficient_data' ? 'Collecting enough vibration samples.'
+            : 'Bearing envelope analysis is unavailable.');
+    const plotOptions = { responsive: true, displayModeBar: false };
+    const validValues = (values) => Array.isArray(values)
+        && values.length >= 2
+        && values.every((value) => typeof value === 'number' && Number.isFinite(value));
+    const emptyLayout = (xTitle, yTitle, message) => ({
+        ...darkLayoutBase,
+        showlegend: false,
+        xaxis: { ...darkLayoutBase.xaxis, title: { text: xTitle, font: { size: 10 } } },
+        yaxis: { ...darkLayoutBase.yaxis, title: { text: yTitle, font: { size: 10 } } },
+        annotations: [{
+            text: message,
+            xref: 'paper', yref: 'paper', x: 0.5, y: 0.5,
+            showarrow: false, font: { color: '#94a3b8', size: 11 }
+        }]
+    });
+    const updateInfo = (id, text) => {
+        const element = document.getElementById(id);
+        if (element) element.innerText = text;
+    };
+    const time = env && env.time_seconds;
+    const hasTime = status === 'evaluated' && validValues(time);
+    const filtered = env && env.filtered_signal;
+    const envelope = env && env.envelope;
+    const fs = Number(env && env.sampling_rate);
+    const band = env && env.filter_band;
+
+    if (hasTime && validValues(filtered) && filtered.length === time.length) {
+        Plotly.react('plotBearingFiltered', [{
+            x: time, y: filtered, name: 'Bandpass-filtered signal',
+            mode: 'lines', line: { color: '#38bdf8', width: 1.2 }
+        }], {
+            ...darkLayoutBase,
+            showlegend: false,
+            xaxis: { ...darkLayoutBase.xaxis, title: { text: 'Time (s)', font: { size: 10 } } },
+            yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Acceleration (m/s²)', font: { size: 10 } } }
+        }, plotOptions);
+        updateInfo('envFilteredInfo', `${filtered.length} samples | ${band ? `${band[0]}-${band[1]} Hz` : 'Bandpass'}`);
+    } else {
+        Plotly.react('plotBearingFiltered', [], emptyLayout('Time (s)', 'Acceleration (m/s²)', errorMessage), plotOptions);
+        updateInfo('envFilteredInfo', 'Unavailable');
+    }
+
+    if (hasTime && validValues(envelope) && envelope.length === time.length) {
+        Plotly.react('plotBearingEnvelope', [{
+            x: time, y: envelope, name: 'Hilbert envelope',
+            mode: 'lines', line: { color: '#4ade80', width: 1.2 }
+        }], {
+            ...darkLayoutBase,
+            showlegend: false,
+            xaxis: { ...darkLayoutBase.xaxis, title: { text: 'Time (s)', font: { size: 10 } } },
+            yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Envelope (m/s²)', font: { size: 10 } } }
+        }, plotOptions);
+        updateInfo('envSignalInfo', `${envelope.length} samples | Hilbert magnitude`);
+    } else {
+        Plotly.react('plotBearingEnvelope', [], emptyLayout('Time (s)', 'Envelope (m/s²)', errorMessage), plotOptions);
+        updateInfo('envSignalInfo', 'Unavailable');
+    }
+
+    const spectrum = env && env.envelope_spectrum;
+    const frequencies = spectrum && spectrum.frequency;
+    const magnitudes = spectrum && spectrum.magnitude;
+    const nyquist = Number(env && env.nyquist_frequency);
+    if (status === 'evaluated' && validValues(frequencies)
+        && validValues(magnitudes) && frequencies.length === magnitudes.length) {
+        const shapes = [];
+        const annotations = [];
+        const shaftFrequency = Number(bearingFrequencies && (bearingFrequencies.fr ?? bearingFrequencies.shaft_frequency_hz));
+        const characteristicFrequencies = [
+            ['BPFO', bearingFrequencies && bearingFrequencies.bpfo, '#fb7185'],
+            ['BPFI', bearingFrequencies && bearingFrequencies.bpfi, '#fbbf24'],
+            ['BSF', bearingFrequencies && bearingFrequencies.bsf, '#a78bfa'],
+            ['FTF', bearingFrequencies && bearingFrequencies.ftf, '#2dd4bf']
+        ];
+        if (Number.isFinite(shaftFrequency) && shaftFrequency > 0 && Number.isFinite(nyquist) && nyquist > 0) {
+            for (const [label, rawFrequency, color] of characteristicFrequencies) {
+                const faultFrequency = Number(rawFrequency);
+                if (!Number.isFinite(faultFrequency) || faultFrequency <= 0) continue;
+                for (let harmonic = 1; harmonic <= 3; harmonic += 1) {
+                    const markerFrequency = faultFrequency * harmonic;
+                    if (markerFrequency >= nyquist) break;
+                    shapes.push({
+                        type: 'line', xref: 'x', yref: 'paper',
+                        x0: markerFrequency, x1: markerFrequency, y0: 0, y1: 1,
+                        line: { color, width: 1, dash: harmonic === 1 ? 'dot' : 'dash' }
+                    });
+                    annotations.push({
+                        x: markerFrequency, y: 1, xref: 'x', yref: 'paper',
+                        text: `${label} ${harmonic}x`, textangle: -90,
+                        showarrow: false, xanchor: 'left', yanchor: 'top',
+                        font: { color, size: 8 }
+                    });
+                }
+            }
+        }
+        Plotly.react('plotBearingEnvelopeFFT', [{
+            x: frequencies, y: magnitudes, name: 'Envelope FFT',
+            mode: 'lines', line: { color: '#fbbf24', width: 1.3 }
+        }], {
+            ...darkLayoutBase,
+            showlegend: false,
+            shapes,
+            annotations,
+            xaxis: { ...darkLayoutBase.xaxis, range: [0, Number.isFinite(nyquist) && nyquist > 0 ? nyquist : frequencies[frequencies.length - 1]], title: { text: 'Frequency (Hz)', font: { size: 10 } } },
+            yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Amplitude (m/s²)', font: { size: 10 } } }
+        }, plotOptions);
+        const frequencyResolution = Number.isFinite(fs) && fs > 0 && hasTime
+            ? `${safeFixed(fs / time.length, 2)} Hz`
+            : 'N/A';
+        updateInfo('envFftInfo', `Δf: ${frequencyResolution} | ${shapes.length ? 'Fault orders marked' : 'No valid fault markers'}`);
+    } else {
+        const spectrumMessage = status === 'evaluated'
+            ? 'Envelope FFT data is missing or invalid.'
+            : errorMessage;
+        Plotly.react('plotBearingEnvelopeFFT', [], emptyLayout('Frequency (Hz)', 'Amplitude (m/s²)', spectrumMessage), plotOptions);
+        updateInfo('envFftInfo', 'Unavailable');
+    }
+}
+
 // Characteristic Frequencies Update
 function updateCharacteristicFrequencies(bf, ef) {
     if (!bf) return;
-    if (bf.fr !== undefined && bf.fr !== null) document.getElementById('freq1x').innerText = safeFixed(bf.fr, 2);
-    if (bf.harmonics && bf.harmonics['2x'] !== undefined) document.getElementById('freq2x').innerText = safeFixed(bf.harmonics['2x'], 2);
-    if (bf.harmonics && bf.harmonics['3x'] !== undefined) document.getElementById('freq3x').innerText = safeFixed(bf.harmonics['3x'], 2);
-
-    document.getElementById('freqBPFO').innerText = bf.bpfo ? safeFixed(bf.bpfo, 2) : 'N/A';
-    document.getElementById('freqBPFI').innerText = bf.bpfi ? safeFixed(bf.bpfi, 2) : 'N/A';
-    document.getElementById('freqBSF').innerText = bf.bsf ? safeFixed(bf.bsf, 2) : 'N/A';
-    document.getElementById('freqFTF').innerText = bf.ftf ? safeFixed(bf.ftf, 2) : 'N/A';
+    const setFrequency = (id, value) => {
+        const element = document.getElementById(id);
+        if (element) element.innerText = value === undefined || value === null ? 'N/A' : safeFixed(value, 2);
+    };
+    const shaftFrequency = bf.fr ?? bf.shaft_frequency_hz;
+    setFrequency('freq1x', shaftFrequency);
+    setFrequency('freq2x', bf.harmonics?.['2x']);
+    setFrequency('freq3x', bf.harmonics?.['3x']);
+    setFrequency('freqBPFO', bf.bpfo);
+    setFrequency('freqBPFI', bf.bpfi);
+    setFrequency('freqBSF', bf.bsf);
+    setFrequency('freqFTF', bf.ftf);
 
     const sourceLabel = bf.is_manual_override ? 'Manual' : 'Kinematic';
+    const shaftSource = document.getElementById('source1x');
+    if (shaftSource) shaftSource.innerText = bf.speed_source || 'Operating';
     const srcBpfo = document.getElementById('sourceBPFO');
     if (srcBpfo) srcBpfo.innerText = sourceLabel;
     const srcBpfi = document.getElementById('sourceBPFI');
     if (srcBpfi) srcBpfi.innerText = sourceLabel;
 
     if (ef && ef.pole_pass_frequency !== undefined && ef.pole_pass_frequency !== null) {
-        document.getElementById('freqPP').innerText = safeFixed(ef.pole_pass_frequency, 2);
+        const polePassFrequency = document.getElementById('freqPP');
+        if (polePassFrequency) polePassFrequency.innerText = safeFixed(ef.pole_pass_frequency, 2);
     }
-    if (bf.model) {
+    const model = bf.model || bf.bearing_model;
+    if (model) {
         const badge = document.getElementById('activeBearingModelBadge');
-        if (badge) badge.innerText = bf.model;
+        if (badge) badge.innerText = model;
     }
 }
 
@@ -460,7 +609,18 @@ function updatePotentialFaults(fa) {
     const tableBody = document.getElementById('potentialFaultsTable');
     if (!tableBody) return;
 
-    if (!fa || fa.status === 'Buffering') {
+    if (!fa) {
+        tableBody.innerHTML = `
+            <tr>
+                <td>Spectral analysis unavailable</td>
+                <td>No FFT analysis result was received</td>
+                <td><span class="badge-custom badge-warning">Unavailable</span></td>
+            </tr>
+        `;
+        return;
+    }
+
+    if (fa.status === 'Buffering') {
         tableBody.innerHTML = `
             <tr>
                 <td>Buffering...</td>
@@ -471,12 +631,12 @@ function updatePotentialFaults(fa) {
         return;
     }
 
-    if (fa.status === 'Insufficient spectral data') {
+    if (fa.status !== 'Evaluated') {
         tableBody.innerHTML = `
             <tr>
-                <td>Insufficient FFT data</td>
-                <td>Collecting more samples for spectral peak detection</td>
-                <td><span class="badge-custom badge-info">Buffering</span></td>
+                <td>FFT analysis unavailable</td>
+                <td>${fa.message || (fa.status === 'Insufficient spectral data' ? 'Not enough valid FFT samples to evaluate spectral peaks' : `FFT data could not be evaluated (${fa.status || 'unknown status'})`)}</td>
+                <td><span class="badge-custom badge-warning">Unavailable</span></td>
             </tr>
         `;
         return;
@@ -513,12 +673,51 @@ function updatePotentialFaults(fa) {
 }
 
 // NEW: Bearing Envelope Analysis Update (Hilbert Demodulation)
-function updateBearingEnvelopeAnalysis(env) {
-    if (!env) return;
-
+function updateBearingEnvelopeAnalysis(env, bearingFrequencies) {
+    const components = [
+        { key: 'bpfo', targetId: 'envTargetBPFO', detId: 'envDetBPFO', ampId: 'envAmpBPFO', harmId: 'envHarmBPFO', badgeId: 'envBadgeBPFO' },
+        { key: 'bpfi', targetId: 'envTargetBPFI', detId: 'envDetBPFI', ampId: 'envAmpBPFI', harmId: 'envHarmBPFI', badgeId: 'envBadgeBPFI' },
+        { key: 'bsf', targetId: 'envTargetBSF', detId: 'envDetBSF', ampId: 'envAmpBSF', harmId: 'envHarmBSF', badgeId: 'envBadgeBSF' },
+        { key: 'ftf', targetId: 'envTargetFTF', detId: 'envDetFTF', ampId: 'envAmpFTF', harmId: 'envHarmFTF', badgeId: 'envBadgeFTF' },
+    ];
+    if (bearingFrequencies) {
+        for (const comp of components) {
+            const target = document.getElementById(comp.targetId);
+            const frequency = bearingFrequencies[comp.key];
+            if (target) target.innerText = frequency === undefined || frequency === null ? 'N/A' : safeFixed(frequency, 2);
+        }
+    }
     const overallBadge = document.getElementById('envOverallBadge');
     const filterBandText = document.getElementById('envFilterBand');
     const statusText = document.getElementById('envStatusText');
+    if (filterBandText && env && env.filter_band) {
+        filterBandText.innerText = `Bandpass: ${env.filter_band[0]} - ${env.filter_band[1]} Hz (Nyquist: ${env.nyquist_frequency || 'N/A'} Hz) | Hilbert-transform envelope`;
+    }
+    const clearComponentReadings = (label, badgeClass) => {
+        for (const comp of components) {
+            const detected = document.getElementById(comp.detId);
+            const amplitude = document.getElementById(comp.ampId);
+            const harmonics = document.getElementById(comp.harmId);
+            const badge = document.getElementById(comp.badgeId);
+            if (detected) detected.innerText = '-';
+            if (amplitude) amplitude.innerText = '-';
+            if (harmonics) harmonics.innerText = '-';
+            if (badge) {
+                badge.innerText = label;
+                badge.className = `badge-custom ${badgeClass}`;
+            }
+        }
+    };
+
+    if (!env) {
+        if (overallBadge) {
+            overallBadge.innerText = 'Unavailable';
+            overallBadge.className = 'badge-custom badge-warning';
+        }
+        if (statusText) statusText.innerText = 'Status: Analysis Unavailable';
+        clearComponentReadings('Unavailable', 'badge-warning');
+        return;
+    }
 
     if (env.status === 'insufficient_data') {
         if (overallBadge) {
@@ -526,6 +725,7 @@ function updateBearingEnvelopeAnalysis(env) {
             overallBadge.className = 'badge-custom badge-info';
         }
         if (statusText) statusText.innerText = 'Status: Buffering Samples';
+        clearComponentReadings('Awaiting Data', 'badge-info');
         return;
     }
 
@@ -535,6 +735,16 @@ function updateBearingEnvelopeAnalysis(env) {
             overallBadge.className = 'badge-custom badge-warning';
         }
         if (statusText) statusText.innerText = 'Status: Filter Band Exceeds Nyquist';
+        clearComponentReadings('Unavailable', 'badge-warning');
+        return;
+    }
+    if (env.status !== 'evaluated') {
+        if (overallBadge) {
+            overallBadge.innerText = 'Unavailable';
+            overallBadge.className = 'badge-custom badge-warning';
+        }
+        if (statusText) statusText.innerText = 'Status: Analysis Unavailable';
+        clearComponentReadings('Unavailable', 'badge-warning');
         return;
     }
 
@@ -548,19 +758,9 @@ function updateBearingEnvelopeAnalysis(env) {
         }
     }
 
-    if (filterBandText && env.filter_band) {
-        filterBandText.innerText = `Bandpass: ${env.filter_band[0]} - ${env.filter_band[1]} Hz (Nyquist: ${env.nyquist_frequency || 750} Hz)`;
-    }
     if (statusText) statusText.innerText = 'Status: Evaluated';
 
     const b = env.bearings || {};
-
-    const components = [
-        { key: 'bpfo', targetId: 'envTargetBPFO', detId: 'envDetBPFO', ampId: 'envAmpBPFO', harmId: 'envHarmBPFO', badgeId: 'envBadgeBPFO' },
-        { key: 'bpfi', targetId: 'envTargetBPFI', detId: 'envDetBPFI', ampId: 'envAmpBPFI', harmId: 'envHarmBPFI', badgeId: 'envBadgeBPFI' },
-        { key: 'bsf', targetId: 'envTargetBSF', detId: 'envDetBSF', ampId: 'envAmpBSF', harmId: 'envHarmBSF', badgeId: 'envBadgeBSF' },
-        { key: 'ftf', targetId: 'envTargetFTF', detId: 'envDetFTF', ampId: 'envAmpFTF', harmId: 'envHarmFTF', badgeId: 'envBadgeFTF' },
-    ];
 
     for (const comp of components) {
         const item = b[comp.key] || {};
@@ -570,7 +770,11 @@ function updateBearingEnvelopeAnalysis(env) {
         const elHarm = document.getElementById(comp.harmId);
         const elBadge = document.getElementById(comp.badgeId);
 
-        if (elTarget) elTarget.innerText = item.expected_frequency_hz ? safeFixed(item.expected_frequency_hz, 2) : 'N/A';
+        if (elTarget && !bearingFrequencies) {
+            elTarget.innerText = item.expected_frequency_hz === undefined || item.expected_frequency_hz === null
+                ? 'N/A'
+                : safeFixed(item.expected_frequency_hz, 2);
+        }
         if (elDet) elDet.innerText = item.detected_frequency_hz ? safeFixed(item.detected_frequency_hz, 2) : '-';
         if (elAmp) elAmp.innerText = item.amplitude ? `${safeFixed(item.amplitude, 4)} (prom: ${safeFixed(item.prominence, 4)})` : '-';
 
@@ -1106,7 +1310,8 @@ async function setupMachineConfigModal() {
         'cfgMachineId', 'cfgMachineName', 'cfgRatedRpm', 'cfgActualRpm',
         'cfgRatedPower', 'cfgSupplyFreq', 'cfgPoles', 'cfgRatedCurrent',
         'cfgBearingModel', 'cfgElementsN', 'cfgBallDiam', 'cfgPitchDiam',
-        'cfgContactAngle', 'cfgManualBPFO', 'cfgManualBPFI', 'cfgManualBSF', 'cfgManualFTF'
+        'cfgContactAngle', 'cfgEnvelopeFilterLow', 'cfgEnvelopeFilterHigh',
+        'cfgManualBPFO', 'cfgManualBPFI', 'cfgManualBSF', 'cfgManualFTF'
     ];
 
     fieldIds.forEach(id => {
@@ -1146,12 +1351,10 @@ async function setupMachineConfigModal() {
                 const machBadge = document.getElementById('navMachineBadge');
                 if (machBadge) machBadge.innerText = cfg.machine_id;
 
-                const modelBadge = document.getElementById('activeBearingModelBadge');
-                if (modelBadge) modelBadge.innerText = cfg.bearing.model || 'Custom Bearing';
-
                 if (result.calculations) {
                     updateCharacteristicFrequencies(result.calculations, null);
                 }
+                await fetchLatestData(true);
 
                 // Close modal via Bootstrap modal instance
                 const modalEl = document.getElementById('machineConfigModal');
@@ -1185,6 +1388,8 @@ async function setupMachineConfigModal() {
             document.getElementById('cfgBallDiam').value = '7.94';
             document.getElementById('cfgPitchDiam').value = '39.04';
             document.getElementById('cfgContactAngle').value = '0.0';
+            document.getElementById('cfgEnvelopeFilterLow').value = '100';
+            document.getElementById('cfgEnvelopeFilterHigh').value = '450';
 
             document.getElementById('cfgManualBPFO').value = '';
             document.getElementById('cfgManualBPFI').value = '';
@@ -1217,6 +1422,10 @@ function gatherModalConfigData() {
             ball_diameter: parseFloat(document.getElementById('cfgBallDiam').value) || 7.94,
             pitch_diameter: parseFloat(document.getElementById('cfgPitchDiam').value) || 39.04,
             contact_angle_deg: parseFloat(document.getElementById('cfgContactAngle').value) || 0.0,
+            envelope_filter_low_hz: document.getElementById('cfgEnvelopeFilterLow').value.trim()
+                ? parseFloat(document.getElementById('cfgEnvelopeFilterLow').value) : 100.0,
+            envelope_filter_high_hz: document.getElementById('cfgEnvelopeFilterHigh').value.trim()
+                ? parseFloat(document.getElementById('cfgEnvelopeFilterHigh').value) : 450.0,
             manual_bpfo: document.getElementById('cfgManualBPFO').value ? parseFloat(document.getElementById('cfgManualBPFO').value) : null,
             manual_bpfi: document.getElementById('cfgManualBPFI').value ? parseFloat(document.getElementById('cfgManualBPFI').value) : null,
             manual_bsf: document.getElementById('cfgManualBSF').value ? parseFloat(document.getElementById('cfgManualBSF').value) : null,
@@ -1254,6 +1463,8 @@ async function loadActiveConfigIntoModal() {
         document.getElementById('cfgBallDiam').value = b.ball_diameter || 7.94;
         document.getElementById('cfgPitchDiam').value = b.pitch_diameter || 39.04;
         document.getElementById('cfgContactAngle').value = b.contact_angle_deg !== undefined ? b.contact_angle_deg : 0.0;
+        document.getElementById('cfgEnvelopeFilterLow').value = b.envelope_filter_low_hz ?? 100.0;
+        document.getElementById('cfgEnvelopeFilterHigh').value = b.envelope_filter_high_hz ?? 450.0;
 
         document.getElementById('cfgManualBPFO').value = b.manual_bpfo || '';
         document.getElementById('cfgManualBPFI').value = b.manual_bpfi || '';

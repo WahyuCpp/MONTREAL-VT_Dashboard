@@ -3,6 +3,7 @@
 {% block title %}MONTREAL-VT Motor Condition Monitoring - Dashboard{% endblock %}
 
 {% block content %}
+<div class="dashboard-page">
 <!-- Top Controls Toolbar -->
 <div class="control-toolbar">
     <!-- Replay Controls -->
@@ -313,11 +314,11 @@
                         <tr><td>1× fr</td><td>Shaft Rotational</td><td id="freq1x">24.17</td><td id="source1x" class="small text-muted">Operating</td></tr>
                         <tr><td>2× fr</td><td>2nd Shaft Harmonic</td><td id="freq2x">48.33</td><td id="source2x" class="small text-muted">Operating</td></tr>
                         <tr><td>3× fr</td><td>3rd Shaft Harmonic</td><td id="freq3x">72.50</td><td id="source3x" class="small text-muted">Operating</td></tr>
-                        <!-- <tr><td>BPFO</td><td>Outer-Race Defect</td><td id="freqBPFO">86.53</td><td id="sourceBPFO" class="small text-muted">Kinematic</td></tr>
+                        <tr><td>BPFO</td><td>Outer-Race Defect</td><td id="freqBPFO">86.53</td><td id="sourceBPFO" class="small text-muted">Kinematic</td></tr>
                         <tr><td>BPFI</td><td>Inner-Race Defect</td><td id="freqBPFI">130.97</td><td id="sourceBPFI" class="small text-muted">Kinematic</td></tr>
                         <tr><td>BSF</td><td>Ball Spin Defect</td><td id="freqBSF">56.78</td><td id="sourceBSF" class="small text-muted">Kinematic</td></tr>
                         <tr><td>FTF</td><td>Fundamental Train / Cage</td><td id="freqFTF">9.61</td><td id="sourceFTF" class="small text-muted">Kinematic</td></tr>
-                        <tr><td>f_pp</td><td>Pole-Pass Frequency</td><td id="freqPP">6.67</td><td id="sourcePP" class="small text-muted">Electrical</td></tr> -->
+                        <!-- <tr><td>f_pp</td><td>Pole-Pass Frequency</td><td id="freqPP">6.67</td><td id="sourcePP" class="small text-muted">Electrical</td></tr> -->
                     </tbody>
                 </table>
                 <div class="small text-muted mt-2 d-flex justify-content-between align-items-center">
@@ -331,7 +332,7 @@
     <!-- Potential Faults Panel (Rule-Based Indications) -->
     <div class="col-lg-6">
         <div class="card h-100">
-            <div class="card-header">
+         \   <div class="card-header">
                 <span>Shaft Harmonics & Spectral Signatures</span>
                 <span class="small text-muted">FFT Peak Matching</span>
             </div>
@@ -346,9 +347,9 @@
                     </thead>
                     <tbody id="potentialFaultsTable">
                         <tr>
-                            <td>Evaluating...</td>
-                            <td>Awaiting FFT spectral data</td>
-                            <td><span class="badge-custom badge-info">Nominal</span></td>
+                            <td>Spectral analysis unavailable</td>
+                            <td>Waiting for FFT data</td>
+                            <td><span class="badge-custom badge-warning">Unavailable</span></td>
                         </tr>
                     </tbody>
                 </table>
@@ -367,12 +368,12 @@
         <div class="card h-100">
             <div class="card-header">
                 <span>Bearing Fault Analysis</span>
-                <span id="envOverallBadge" class="badge-custom badge-healthy">Nominal</span>
+                <span id="envOverallBadge" class="badge-custom badge-warning">Unavailable</span>
             </div>
             <div class="card-body p-2">
                 <div class="d-flex justify-content-between align-items-center mb-2 px-1">
-                    <span class="small text-muted" id="envFilterBand">Bandpass: 100 - 500 Hz | Resonances Demodulated</span>
-                    <span class="small text-info" id="envStatusText">Status: Evaluated</span>
+                    <span class="small text-muted" id="envFilterBand">Bandpass: {{ machine.bearing.envelope_filter_low_hz|default(100) if machine and machine.bearing else 100 }} - {{ machine.bearing.envelope_filter_high_hz|default(450) if machine and machine.bearing else 450 }} Hz | Hilbert-transform envelope</span>
+                    <span class="small text-info" id="envStatusText">Status: No vibration data</span>
                 </div>
                 <table class="table-dark-custom">
                     <thead>
@@ -392,7 +393,7 @@
                             <td id="envDetBPFO">-</td>
                             <td id="envAmpBPFO">-</td>
                             <td id="envHarmBPFO">-</td>
-                            <td><span id="envBadgeBPFO" class="badge-custom badge-healthy">Not Detected</span></td>
+                            <td><span id="envBadgeBPFO" class="badge-custom badge-info">Awaiting Data</span></td>
                         </tr>
                         <tr>
                             <td>Inner Race (BPFI)</td>
@@ -400,7 +401,7 @@
                             <td id="envDetBPFI">-</td>
                             <td id="envAmpBPFI">-</td>
                             <td id="envHarmBPFI">-</td>
-                            <td><span id="envBadgeBPFI" class="badge-custom badge-healthy">Not Detected</span></td>
+                            <td><span id="envBadgeBPFI" class="badge-custom badge-info">Awaiting Data</span></td>
                         </tr>
                         <tr>
                             <td>Ball Spin (BSF)</td>
@@ -408,7 +409,7 @@
                             <td id="envDetBSF">-</td>
                             <td id="envAmpBSF">-</td>
                             <td id="envHarmBSF">-</td>
-                            <td><span id="envBadgeBSF" class="badge-custom badge-healthy">Not Detected</span></td>
+                            <td><span id="envBadgeBSF" class="badge-custom badge-info">Awaiting Data</span></td>
                         </tr>
                         <tr>
                             <td>Cage / Train (FTF)</td>
@@ -416,7 +417,7 @@
                             <td id="envDetFTF">-</td>
                             <td id="envAmpFTF">-</td>
                             <td id="envHarmFTF">-</td>
-                            <td><span id="envBadgeFTF" class="badge-custom badge-healthy">Not Detected</span></td>
+                            <td><span id="envBadgeFTF" class="badge-custom badge-info">Awaiting Data</span></td>
                         </tr>
                     </tbody>
                 </table>
@@ -444,6 +445,43 @@
                     <div><strong>Wavelet:</strong> bior3.1 (level 1) + Hilbert Transform</div>
                     <div><strong>Scaler:</strong> StandardScaler (Pipeline)</div>
                 </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Bearing envelope signal plots -->
+<div class="row g-3 mt-1 mb-3">
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header">
+                <span>Bandpass-Filtered Vibration Signal</span>
+                <span class="small text-muted" id="envFilteredInfo">No signal data</span>
+            </div>
+            <div class="card-body p-2">
+                <div id="plotBearingFiltered" class="plot-container-sm"></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header">
+                <span>Rectified Envelope (Hilbert Magnitude)</span>
+                <span class="small text-muted" id="envSignalInfo">No signal data</span>
+            </div>
+            <div class="card-body p-2">
+                <div id="plotBearingEnvelope" class="plot-container-sm"></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header">
+                <span>Bearing Envelope FFT</span>
+                <span class="small text-muted" id="envFftInfo">No spectrum data</span>
+            </div>
+            <div class="card-body p-2">
+                <div id="plotBearingEnvelopeFFT" class="plot-container-sm"></div>
             </div>
         </div>
     </div>
@@ -549,6 +587,16 @@
                                 </div>
                             </div>
 
+                            <div class="col-md-6 mt-2">
+                                <label class="form-label small text-muted mb-1" for="cfgEnvelopeFilterLow">Envelope bandpass low (Hz)</label>
+                                <input type="number" step="0.1" min="0.1" id="cfgEnvelopeFilterLow" class="form-control form-control-sm form-select-dark w-100" value="100">
+                            </div>
+                            <div class="col-md-6 mt-2">
+                                <label class="form-label small text-muted mb-1" for="cfgEnvelopeFilterHigh">Envelope bandpass high (Hz)</label>
+                                <input type="number" step="0.1" min="0.1" id="cfgEnvelopeFilterHigh" class="form-control form-control-sm form-select-dark w-100" value="450">
+                            </div>
+                            <div class="col-12 small text-muted">The filtered vibration is demodulated using the Hilbert-transform magnitude.</div>
+
                             <!-- Manual Override Fields -->
                             <div id="manualFieldsContainer" class="row g-2 p-0 m-0 mt-2" style="display: none;">
                                 <div class="col-md-3">
@@ -606,6 +654,7 @@
             </div>
         </div>
     </div>
+</div>
 </div>
 {% endblock %}
 

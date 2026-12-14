@@ -27,7 +27,7 @@ def analyze_fault_frequencies(
         "operating condition and ML/model results."
     )
 
-    if not freqs or not magnitudes or len(freqs) < 16:
+    if freqs is None or magnitudes is None:
         return {
             "status": "Insufficient spectral data",
             "indications": [],
@@ -35,8 +35,45 @@ def analyze_fault_frequencies(
             "disclaimer": disclaimer,
         }
 
-    freq_arr = np.asarray(freqs)
-    mag_arr = np.asarray(magnitudes)
+    try:
+        freq_arr = np.asarray(freqs, dtype=np.float64).reshape(-1)
+        mag_arr = np.asarray(magnitudes, dtype=np.float64).reshape(-1)
+    except (TypeError, ValueError):
+        return {
+            "status": "Invalid spectral data",
+            "message": "FFT frequency and magnitude arrays must contain numeric values.",
+            "indications": [],
+            "potential_faults": [],
+            "disclaimer": disclaimer,
+        }
+    if len(freq_arr) != len(mag_arr):
+        return {
+            "status": "Invalid spectral data",
+            "message": "FFT frequency and magnitude arrays are invalid or inconsistent.",
+            "indications": [],
+            "potential_faults": [],
+            "disclaimer": disclaimer,
+        }
+    if len(freq_arr) < 16: # Minimum sample size for meaningful spectral analysis
+        return {
+            "status": "Insufficient spectral data",
+            "indications": [],
+            "potential_faults": [],
+            "disclaimer": disclaimer,
+        }
+    if (
+        not np.all(np.isfinite(freq_arr))
+        or not np.all(np.isfinite(mag_arr))
+        or np.any(np.diff(freq_arr) <= 0)
+        or np.any(mag_arr < 0)
+    ):
+        return {
+            "status": "Invalid spectral data",
+            "message": "FFT frequency and magnitude arrays are invalid or inconsistent.",
+            "indications": [],
+            "potential_faults": [],
+            "disclaimer": disclaimer,
+        }
 
     # Detect prominent spectral peaks
     if len(mag_arr) > 0 and np.max(mag_arr) > 0:

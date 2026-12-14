@@ -4,12 +4,14 @@ import numpy as np
 
 from src.services.monitoring_service import MonitoringService
 from src.services.replay_service import ReplayService
+from src.condition_monitoring.machine_config_manager import MachineConfigManager
 
 
 def test_measurements_arrive_during_startup_buffering():
     """Verify valid measurements (RMS, current, temp) are available during startup buffering (1 <= N < 16)."""
     ms = MonitoringService()
     ms.reset_buffers()
+    ms.config_manager.config["actual_speed_rpm"] = None
 
     # Ingest 5 samples (< 16 samples)
     for i in range(5):
@@ -79,6 +81,63 @@ def test_measurement_collection_separate_from_analysis_readiness():
     assert "fault_analysis" in packet
     assert packet["condition"]["vibration_eval"]["rms_value"] == packet["rms"]["v_rms_total"]
     ms.shutdown()
+
+
+def test_active_machine_config_drives_characteristics_and_analysis(tmp_path):
+    """Configured speed and bearing geometry drive the live spectral and envelope targets."""
+    ms = MonitoringService()
+    try:
+        manager = MachineConfigManager(storage_path=tmp_path / "machine.json")
+        cfg = manager.get_default_config()
+        cfg["rated_speed_rpm"] = 1800.0
+        cfg["actual_speed_rpm"] = 1800.0
+        cfg["bearing"]["model"] = "TEST-6206"
+        cfg["bearing"]["number_of_rolling_elements"] = 8
+        cfg["bearing"]["ball_diameter"] = 6.0
+        cfg["bearing"]["pitch_diameter"] = 35.0
+        cfg["bearing"]["envelope_filter_low_hz"] = 120.0
+        cfg["bearing"]["envelope_filter_high_hz"] = 420.0
+        assert manager.update_config(cfg)[0] is True
+        ms.config_manager = manager
+
+        fs = 1500.0
+        sample_count = 1024
+        times = np.arange(sample_count) / fs
+        for index, timestamp in enumerate(times):
+            ms.ingest_sample({
+                "timestamp": str(index),
+                "x": float(np.sin(2.0 * np.pi * 30.0 * timestamp)),
+                "y": 0.0,
+                "z": 0.0,
+                "rpm": 1450.0,
+            }, fs=fs)
+
+        packet = ms.process_latest()
+        expected = manager.calculate_frequencies()
+
+        assert packet["latest_readings"]["rpm"] == 1800.0
+        assert packet["bearing_frequencies"]["fr"] == expected["shaft_frequency_hz"]
+        assert packet["bearing_frequencies"]["bpfo"] == expected["bpfo"]
+        assert packet["bearing_frequencies"]["model"] == "TEST-6206"
+        envelope_analysis = packet["bearing_envelope_analysis"]
+        assert envelope_analysis["filter_band"] == [120.0, 420.0]
+        assert len(envelope_analysis["time_seconds"]) == sample_count
+        assert len(envelope_analysis["filtered_signal"]) == sample_count
+        assert len(envelope_analysis["envelope"]) == sample_count
+        assert len(envelope_analysis["envelope_spectrum"]["frequency"]) == sample_count // 2 + 1
+        assert len(envelope_analysis["envelope_spectrum"]["frequency"]) == len(
+            envelope_analysis["envelope_spectrum"]["magnitude"]
+        )
+        assert any(
+            indication["component"] == "1x Shaft Frequency"
+            for indication in packet["fault_analysis"]["indications"]
+        )
+        assert (
+            packet["bearing_envelope_analysis"]["bearings"]["bpfo"]["expected_frequency_hz"]
+            == expected["bpfo"]
+        )
+    finally:
+        ms.shutdown()
 
 
 def test_missing_or_invalid_measurement_handling():

@@ -243,6 +243,6 @@ body {
     color: #ffffff;
 }
 
-.text-muted {
-    color: #fff;
+.dashboard-page .small.text-muted {
+    color: #fff !important;
 }

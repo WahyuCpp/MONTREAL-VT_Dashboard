@@ -155,3 +155,37 @@ def test_synchronous_speed_and_slip(tmp_path):
     calcs = mgr.calculate_frequencies(cfg)
     assert calcs["synchronous_speed_rpm"] == 1500.0
     assert abs(calcs["slip"] - 0.0333) < 0.001
+
+
+def test_update_preserves_machine_settings_not_present_in_configuration_form(tmp_path):
+    mgr = MachineConfigManager(storage_path=tmp_path / "test_config.json")
+    cfg = mgr.get_default_config()
+    cfg["rated_voltage_v"] = 400.0
+    assert mgr.update_config(cfg)[0] is True
+
+    updated = dict(cfg)
+    updated.pop("rated_voltage_v")
+    updated["machine_name"] = "Updated Name"
+    success, result = mgr.update_config(updated)
+
+    assert success is True
+    assert result["config"]["machine_name"] == "Updated Name"
+    assert result["config"]["rated_voltage_v"] == 400.0
+
+
+def test_envelope_filter_band_is_validated_and_used_by_signal_processing(tmp_path):
+    mgr = MachineConfigManager(storage_path=tmp_path / "test_config.json")
+    cfg = mgr.get_default_config()
+    cfg["bearing"]["envelope_filter_low_hz"] = 150.0
+    cfg["bearing"]["envelope_filter_high_hz"] = 420.0
+
+    success, result = mgr.update_config(cfg)
+
+    assert success is True
+    assert result["config"]["bearing"]["envelope_filter_low_hz"] == 150.0
+    assert mgr.get_bearing_config_for_dsp()["filter_band"] == (150.0, 420.0)
+
+    invalid_cfg = {**cfg, "bearing": {**cfg["bearing"], "envelope_filter_high_hz": 100.0}}
+    valid, errors = mgr.validate_config(invalid_cfg)
+    assert valid is False
+    assert "bearing.envelope_filter_band" in errors

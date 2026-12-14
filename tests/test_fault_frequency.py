@@ -27,6 +27,7 @@ def test_monitoring_matches_fault_peak_on_non_x_axis():
 
     monitoring = MonitoringService()
     try:
+        monitoring.config_manager.config["actual_speed_rpm"] = None
         sampling_rate = 1500.0
         sample_count = 1024
         times = np.arange(sample_count) / sampling_rate
@@ -50,3 +51,14 @@ def test_monitoring_matches_fault_peak_on_non_x_axis():
         )
     finally:
         monitoring.shutdown()
+
+
+def test_invalid_fft_arrays_return_explicit_status():
+    result = analyze_fault_frequencies(
+        freqs=list(np.arange(16, dtype=float)),
+        magnitudes=[0.0] * 15,
+        bearing_info={"fr": 1.0},
+    )
+
+    assert result["status"] == "Invalid spectral data"
+    assert result["potential_faults"] == []

@@ -1,7 +1,18 @@
 """Integration tests for FastAPI endpoints, machine config APIs, and live packet contents."""
-import pytest
 import asyncio
-from app import app, get_machine_config, update_machine_config, preview_machine_calculations, get_latest_data_packet, get_system_status
+from copy import deepcopy
+
+import pytest
+
+from app import (
+    app,
+    get_latest_data_packet,
+    get_machine_config,
+    get_system_status,
+    monitoring_service,
+    preview_machine_calculations,
+    update_machine_config,
+)
 from fastapi import Request
 
 
@@ -58,8 +69,11 @@ async def test_preview_machine_calculations_endpoint():
 
 
 @pytest.mark.anyio
-async def test_update_machine_config_endpoint():
+async def test_update_machine_config_endpoint(tmp_path, monkeypatch):
     """Verify POST /api/config/machine validates and updates active machine configuration."""
+    manager = monitoring_service.config_manager
+    original_config = deepcopy(manager.config)
+    monkeypatch.setattr(manager, "storage_path", tmp_path / "active_machine_config.json")
     valid_payload = {
         "machine_id": "MOTOR_MODIFIED",
         "machine_name": "Test Bench Benchmarking",
@@ -76,13 +90,20 @@ async def test_update_machine_config_endpoint():
             "ball_diameter": 9.53,
             "pitch_diameter": 46.0,
             "contact_angle_deg": 0.0,
+            "envelope_filter_low_hz": 180.0,
+            "envelope_filter_high_hz": 430.0,
         }
     }
-    req = DummyRequest(valid_payload)
-    res = await update_machine_config(req)
-    assert res["success"] is True
-    assert res["config"]["machine_id"] == "MOTOR_MODIFIED"
-    assert res["calculations"]["operating_rpm"] == 1440.0
+    try:
+        req = DummyRequest(valid_payload)
+        res = await update_machine_config(req)
+        assert res["success"] is True
+        assert res["config"]["machine_id"] == "MOTOR_MODIFIED"
+        assert res["calculations"]["operating_rpm"] == 1440.0
+        assert res["config"]["bearing"]["envelope_filter_low_hz"] == 180.0
+        assert monitoring_service.config_manager.get_bearing_config_for_dsp()["filter_band"] == (180.0, 430.0)
+    finally:
+        manager.config = original_config
 
 
 @pytest.mark.anyio

@@ -129,7 +129,7 @@ class MonitoringService:
             self.buf_current.append(float(sample.get("current", 0.42)))
             self.buf_temp.append(float(sample.get("temperature", 43.2)))
             rpm_val = sample.get("rpm")
-            self.buf_rpm.append(float(rpm_val) if rpm_val is not None else 1450.0)
+            self.buf_rpm.append(float(rpm_val) if rpm_val is not None else None)
             self.buf_fault_label.append(str(sample.get("fault_label", "A")))
             self.total_samples_ingested += 1
 
@@ -171,7 +171,7 @@ class MonitoringService:
 
         # Case 1: No samples ingested yet
         if n_samples == 0:
-            latest_rpm = float(self.config_manager.config.get("rated_speed_rpm", 1450.0))
+            latest_rpm = float(self.config_manager.calculate_frequencies()["operating_rpm"])
             bearing_freqs = calculate_bearing_frequencies(latest_rpm, bearing_params)
             electrical_freqs = calculate_electrical_frequencies(latest_rpm, elec_cfg)
             return {
@@ -236,7 +236,19 @@ class MonitoringService:
         # Valid measurements are collected and returned for trends, while FFT/ML analyses remain in buffering state
         latest_curr = round(float(curr_arr[-1]), 3) if curr_arr else 0.42
         latest_temp = round(float(temp_arr[-1]), 1) if temp_arr else 43.2
-        latest_rpm = round(float(rpm_arr[-1]), 1) if rpm_arr else 1450.0
+        configured_rpm = self.config_manager.calculate_frequencies()["operating_rpm"]
+        configured_actual_rpm = self.config_manager.config.get("actual_speed_rpm")
+        sample_rpm = rpm_arr[-1] if rpm_arr else None
+        if (
+            configured_actual_rpm is not None
+            and np.isfinite(configured_actual_rpm)
+            and configured_actual_rpm > 0
+        ):
+            latest_rpm = float(configured_actual_rpm)
+        elif sample_rpm is not None and np.isfinite(sample_rpm) and sample_rpm > 0:
+            latest_rpm = round(float(sample_rpm), 1)
+        else:
+            latest_rpm = float(configured_rpm)
         latest_ts = ts_arr[-1] if ts_arr else ""
 
         bearing_freqs = calculate_bearing_frequencies(latest_rpm, bearing_params)
@@ -352,6 +364,7 @@ class MonitoringService:
             sampling_rate=fs,
             bearing_frequencies=bearing_freqs,
             shaft_frequency=bearing_freqs.get("fr"),
+            filter_band=bearing_params["filter_band"],
             tolerance_percent=FAULT_FREQUENCY_CONFIG.get("frequency_tolerance_percent", 3.0),
         )
 

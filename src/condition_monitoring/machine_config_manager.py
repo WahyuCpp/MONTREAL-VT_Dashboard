@@ -6,6 +6,7 @@ from typing import Dict, Any, Optional, Tuple
 
 from config.main_config import BASE_DIR, MACHINE_CONFIG
 from config.signal_processing_config import BEARING_CONFIG, ELECTRICAL_CONFIG
+from src.signal_processing.bearing_envelope_analysis import DEFAULT_FILTER_BAND
 from src.utils.logger import get_logger
 
 logger = get_logger("machine_config", "application.log")
@@ -44,6 +45,8 @@ class MachineConfigManager:
                 "manual_bpfi": None,
                 "manual_bsf": None,
                 "manual_ftf": None,
+                "envelope_filter_low_hz": DEFAULT_FILTER_BAND[0],
+                "envelope_filter_high_hz": DEFAULT_FILTER_BAND[1],
             },
         }
 
@@ -102,6 +105,33 @@ class MachineConfigManager:
         if not isinstance(bearing, dict):
             errors["bearing"] = "Bearing configuration must be an object."
             return (len(errors) == 0, errors)
+
+        filter_low = bearing.get("envelope_filter_low_hz", DEFAULT_FILTER_BAND[0])
+        filter_high = bearing.get("envelope_filter_high_hz", DEFAULT_FILTER_BAND[1])
+        if (
+            not isinstance(filter_low, (int, float))
+            or isinstance(filter_low, bool)
+            or not math.isfinite(filter_low)
+            or filter_low <= 0
+        ):
+            errors["bearing.envelope_filter_low_hz"] = "Envelope filter low frequency must be a positive finite number (Hz)."
+        if (
+            not isinstance(filter_high, (int, float))
+            or isinstance(filter_high, bool)
+            or not math.isfinite(filter_high)
+            or filter_high <= 0
+        ):
+            errors["bearing.envelope_filter_high_hz"] = "Envelope filter high frequency must be a positive finite number (Hz)."
+        if (
+            isinstance(filter_low, (int, float))
+            and not isinstance(filter_low, bool)
+            and math.isfinite(filter_low)
+            and isinstance(filter_high, (int, float))
+            and not isinstance(filter_high, bool)
+            and math.isfinite(filter_high)
+            and filter_high <= filter_low
+        ):
+            errors["bearing.envelope_filter_band"] = "Envelope filter high frequency must exceed the low frequency."
 
         use_manual = bool(bearing.get("use_manual_frequencies", False))
 
@@ -265,10 +295,17 @@ class MachineConfigManager:
         if not valid:
             return False, {"errors": errors}
 
-        self.config = new_cfg
-        self.save_config(new_cfg)
-        calcs = self.calculate_frequencies(new_cfg)
-        logger.info("Updated active machine configuration: %s", new_cfg.get("machine_id"))
+        updated_cfg = dict(self.config)
+        updated_cfg.update(new_cfg)
+        if isinstance(self.config.get("bearing"), dict):
+            updated_bearing = dict(self.config["bearing"])
+            updated_bearing.update(new_cfg["bearing"])
+            updated_cfg["bearing"] = updated_bearing
+
+        self.config = updated_cfg
+        self.save_config(updated_cfg)
+        calcs = self.calculate_frequencies(updated_cfg)
+        logger.info("Updated active machine configuration: %s", updated_cfg.get("machine_id"))
         return True, {"config": self.config, "calculations": calcs}
 
     def save_config(self, cfg: Dict[str, Any]) -> bool:
@@ -298,5 +335,9 @@ class MachineConfigManager:
             "bsf": calcs.get("bsf"),
             "ftf": calcs.get("ftf"),
             "fr": calcs.get("shaft_frequency_hz"),
+            "filter_band": (
+                b.get("envelope_filter_low_hz", DEFAULT_FILTER_BAND[0]),
+                b.get("envelope_filter_high_hz", DEFAULT_FILTER_BAND[1]),
+            ),
         }
 

@@ -1,0 +1,2 @@
+[console_scripts]
+montreal-vt = app:main

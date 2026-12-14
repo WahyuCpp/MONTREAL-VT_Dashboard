@@ -11,7 +11,7 @@ from src.utils.logger import get_logger
 
 logger = get_logger("envelope_analysis", "application.log")
 
-DEFAULT_FILTER_BAND = (100.0, 500.0)
+DEFAULT_FILTER_BAND = (100.0, 500.0) ## Band-pass frequencies for envelope analysis (Hz)
 MIN_ENVELOPE_SAMPLES = 64
 DEFAULT_TOLERANCE_PERCENT = 3.0
 DEFAULT_MIN_PROMINENCE = 0.002
@@ -41,7 +41,7 @@ def analyze_bearing_envelope(
         Structured dictionary of envelope spectrum and component detections.
     """
     hardware_notes = [
-        "Montreal-VT prototype acquisition uses ADXL345 (typically fs ~1000-1500 Hz).",
+        "Montreal-VT prototype vibration sensor uses ADXL345 (fs planned = 3200 Hz).",
         "Nyquist cutoff (fs/2) restricts high-frequency bearing resonance monitoring.",
         "Envelope analysis band is constrained to valid sub-Nyquist frequencies.",
     ]

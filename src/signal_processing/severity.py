@@ -1,11 +1,11 @@
-"""Vibration severity classification module based on ISO 10816/13373 guidelines."""
+# Vibration severity classification module based on ISO 20816 guidelines
 from typing import Dict, Any, Optional
 from config.threshold_config import VIBRATION_SEVERITY_LIMITS
 
-def classify_vibration_severity(
+def classify_vibration_severity( 
     velocity_rms: float,
     thresholds: Optional[Dict[str, float]] = None,
-    machine_description: str = "Medium Induction Motor (rigidly mounted)",
+    machine_description: str = "Small fan induction motor",
 ) -> Dict[str, Any]:
     """Classify resultant velocity RMS in mm/s into configured ISO guidance zones.
 
@@ -58,9 +58,9 @@ def classify_vibration_severity(
             "satisfactory_limit": zone_b,
             "unsatisfactory_limit": zone_c,
         },
-        "disclaimer": (
-            "ISO 10816 / 13373 guidance limits depend on machine foundation, power rating, "
-            "and mounting. Thresholds are configurable engineering recommendations."
-        ),
+        # "disclaimer": (
+        #     "ISO 10816 / 13373 guidance limits depend on machine foundation, power rating, "
+        #     "and mounting. Thresholds are configurable engineering recommendations."
+        # ),
     }
 

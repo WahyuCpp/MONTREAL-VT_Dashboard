@@ -4,8 +4,10 @@ Changes the project will be documented in this changelog.md
 
 ## [Unreleased]
 ### Added 
-- Added CHANGELOG.md to the project
+- Added CHANGELOG.md to the root folder.
 - Renamed the variable in severity.py, threshold plot in severity card in dashboard is changed.
+- Added BACKLOG.md to the root folder.
+- Implemented project metadata and automatic startup using pyproject.toml.
 
 ## [11/12/2026]
 ### Added
@@ -15,9 +17,19 @@ Changes the project will be documented in this changelog.md
 
 ## [1/12/2026]
 ### Added
-- Added machine learning for faults classfication documentation file in [link](./documentation)
-- Added rule-based for faults classification documentation file in [link]
+- Added machine learning for faults classfication documentation file in [link](.\documentation\docs_ml\ML_Technical_Documentation.ipynb)
+- Added rule-based for faults classification documentation file in [link](./documentation/docs_rule_based/Rule_Based_Technical_Documentation.ipynb)
 
 ## [30/11/2026]
 ### Added
 - Flagging logistic regression feature off.
+- Fixed current trending and temperature trending not plotting.
+
+## [29/10/2026]
+### Added
+- Separating advanced envelope analysis to detect bearing faults (80-500 Hz bandpass)
+
+## [7/10/2026]
+### Added
+- Fixed data cleaning pipeline
+- Updated file structure for a cleaner data structure.

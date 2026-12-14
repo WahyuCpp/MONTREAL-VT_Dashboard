@@ -1,0 +1,23 @@
+Metadata-Version: 2.4
+Name: MONTREAL-VT_Dashboard
+Version: 1.0.0
+Summary: MONTREAL-VT motor condition monitoring dashboard
+Requires-Python: <3.13,>=3.12
+Requires-Dist: fastapi>=0.143
+Requires-Dist: jinja2>=3.1
+Requires-Dist: joblib>=1.4
+Requires-Dist: numpy>=2.0
+Requires-Dist: pandas>=3.0
+Requires-Dist: pydantic>=2.0
+Requires-Dist: pymysql>=1.1
+Requires-Dist: pyserial>=3.5
+Requires-Dist: python-dotenv>=1.0
+Requires-Dist: python-multipart>=0.0.20
+Requires-Dist: pywavelets>=1.6
+Requires-Dist: scikit-learn>=1.6
+Requires-Dist: scipy>=1.14
+Requires-Dist: sqlalchemy>=2.0
+Requires-Dist: uvicorn[standard]>=0.34
+Requires-Dist: websockets>=15
+Provides-Extra: test
+Requires-Dist: pytest>=8.0; extra == "test"

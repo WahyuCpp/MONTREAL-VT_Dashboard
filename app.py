@@ -481,6 +481,11 @@ async def trigger_model_training():
     return {"status": "Complete", "models": get_all_models_metadata()}
 
 
-if __name__ == "__main__":
+def main():
+    """Console entry point for the MONTREAL-VT application."""
     uvicorn.run("app:app", host="127.0.0.1", port=8000, reload=False)
+
+
+if __name__ == "__main__":
+    main()
 

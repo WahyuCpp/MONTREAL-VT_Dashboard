@@ -1,3 +1,45 @@
 [project]
 name = "MONTREAL-VT_Dashboard"
 version = "1.0.0"
+description = "MONTREAL-VT motor condition monitoring dashboard"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.143",
+    "jinja2>=3.1",
+    "joblib>=1.4",
+    "numpy>=2.0",
+    "pandas>=3.0",
+    "pydantic>=2.0",
+    "pymysql>=1.1",
+    "pyserial>=3.5",
+    "python-dotenv>=1.0",
+    "python-multipart>=0.0.20",
+    "pywavelets>=1.6",
+    "scikit-learn>=1.6",
+    "scipy>=1.14",
+    "sqlalchemy>=2.0",
+    "uvicorn[standard]>=0.34",
+    "websockets>=15",
+]
+
+[project.optional-dependencies]
+test = [
+    "pytest>=8.0",
+]
+
+[project.scripts]
+montreal-vt = "app:main"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+py-modules = ["app"]
+
+[tool.setuptools.packages.find]
+include = ["config*", "src*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

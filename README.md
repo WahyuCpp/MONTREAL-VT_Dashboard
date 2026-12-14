@@ -241,7 +241,22 @@ Motor-Faults-Classification-Using-KNN/
 
 ## Installation and Development Setup
 
-1. Run setup.ps1
+1. Install Python 3.12.
+2. Run `.\run.ps1`.
+
+`run.ps1` automatically creates `.venv`, installs the project from `pyproject.toml`,
+creates `.env` from `.env.example` on first run, initializes the database, and starts
+the application. The separate `setup.ps1` script is no longer required.
+
+For a manual editable installation:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install --editable ".[test]"
+montreal-vt
+```
 
 ### MySQL Database
 

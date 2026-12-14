@@ -134,13 +134,13 @@ out/
 # FIREBASE
 # ============================================================
 
-.firebase/
-firebase-debug.log
-firestore-debug.log
-ui-debug.log
+# .firebase/
+# firebase-debug.log
+# firestore-debug.log
+# ui-debug.log
 
 # Firebase local emulator data
-.emulator/
+# .emulator/
 
 
 # ============================================================
@@ -192,3 +192,5 @@ BACKLOG.md
 #UNNECESSARY
 #======================================
 #.pdf
+pytest.ini
+setup.ps1

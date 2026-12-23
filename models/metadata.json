@@ -2,7 +2,11 @@
   "logistic_regression": {
     "model_file": "logistic_regression.joblib",
     "model_version": "1.0.0",
-    "training_date": "2026-12-01 19:10:07 UTC",
+<<<<<<< Updated upstream
+    "training_date": "2026-10-29 08:37:40 UTC",
+=======
+    "training_date": "2026-12-23 01:24:21 UTC",
+>>>>>>> Stashed changes
     "feature_names": [
       "x_mean_approx",
       "x_std_approx",
@@ -71,13 +75,209 @@
     "wavelet_level": 1,
     "segment_size": 2048,
     "overlap": 0.5,
-    "sampling_rate_hz": 1500.0,
+    "sampling_rate_hz": 3200.0,
     "hyperparameters": {
       "max_iter": 1000,
       "solver": "lbfgs",
       "random_state": 42
     },
     "evaluation_metrics": {
+      "accuracy": 0.8481,
+      "precision_macro": 0.45,
+      "precision_weighted": 0.7627,
+      "recall_macro": 0.6,
+      "recall_weighted": 0.8481,
+      "f1_macro": 0.5048,
+      "f1_weighted": 0.7939,
+      "confusion_matrix": [
+        [
+          18,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          18,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          18,
+          0,
+          0,
+          0
+        ],
+        [
+          6,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          98
+        ]
+      ],
+      "classification_report": {
+        "A": {
+          "precision": 0.75,
+          "recall": 1.0,
+          "f1-score": 0.8571428571428571,
+          "support": 18.0
+        },
+        "BB": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 0.0
+        },
+        "IB": {
+          "precision": 0.5,
+          "recall": 1.0,
+          "f1-score": 0.6666666666666666,
+          "support": 18.0
+        },
+        "MIS": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 18.0
+        },
+        "OB": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 6.0
+        },
+        "UNB": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 98.0
+        },
+        "accuracy": 0.8481012658227848,
+        "macro avg": {
+          "precision": 0.375,
+          "recall": 0.5,
+          "f1-score": 0.42063492063492064,
+          "support": 158.0
+        },
+        "weighted avg": {
+          "precision": 0.7626582278481012,
+          "recall": 0.8481012658227848,
+          "f1-score": 0.7938517179023509,
+          "support": 158.0
+        }
+      }
+    }
+  },
+  "decision_tree": {
+    "model_file": "decision_tree.joblib",
+    "model_version": "1.0.0",
+<<<<<<< Updated upstream
+    "training_date": "2026-10-29 08:37:40 UTC",
+=======
+    "training_date": "2026-12-23 01:34:35 UTC",
+>>>>>>> Stashed changes
+    "feature_names": [
+      "x_mean_approx",
+      "x_std_approx",
+      "x_var_approx",
+      "x_rms_approx",
+      "x_kurt_approx",
+      "x_skew_approx",
+      "x_zcr_approx",
+      "x_mcr_approx",
+      "x_entropy_approx",
+      "x_mean_d1",
+      "x_std_d1",
+      "x_var_d1",
+      "x_rms_d1",
+      "x_kurt_d1",
+      "x_skew_d1",
+      "x_entropy_d1",
+      "x_hilbert_mean",
+      "x_hilbert_std",
+      "y_mean_approx",
+      "y_std_approx",
+      "y_var_approx",
+      "y_rms_approx",
+      "y_kurt_approx",
+      "y_skew_approx",
+      "y_zcr_approx",
+      "y_mcr_approx",
+      "y_entropy_approx",
+      "y_mean_d1",
+      "y_std_d1",
+      "y_var_d1",
+      "y_rms_d1",
+      "y_kurt_d1",
+      "y_skew_d1",
+      "y_entropy_d1",
+      "y_hilbert_mean",
+      "y_hilbert_std",
+      "z_mean_approx",
+      "z_std_approx",
+      "z_var_approx",
+      "z_rms_approx",
+      "z_kurt_approx",
+      "z_skew_approx",
+      "z_zcr_approx",
+      "z_mcr_approx",
+      "z_entropy_approx",
+      "z_mean_d1",
+      "z_std_d1",
+      "z_var_d1",
+      "z_rms_d1",
+      "z_kurt_d1",
+      "z_skew_d1",
+      "z_entropy_d1",
+      "z_hilbert_mean",
+      "z_hilbert_std"
+    ],
+    "fault_classes": [
+      "A",
+      "BB",
+      "IB",
+      "MIS",
+      "OB",
+      "UNB"
+    ],
+    "wavelet": "bior3.1",
+    "wavelet_level": 1,
+    "segment_size": 2048,
+    "overlap": 0.5,
+    "sampling_rate_hz": 3200.0,
+    "hyperparameters": {
+      "max_depth": 10,
+      "min_samples_split": 5,
+      "min_samples_leaf": 2,
+      "criterion": "gini",
+      "random_state": 42
+    },
+    "evaluation_metrics": {
+<<<<<<< Updated upstream
       "accuracy": 1.0,
       "precision_macro": 1.0,
       "precision_weighted": 1.0,
@@ -87,14 +287,6 @@
       "f1_weighted": 1.0,
       "confusion_matrix": [
         [
-          5,
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        [
           0,
           0,
           0,
@@ -112,189 +304,18 @@
         ],
         [
           0,
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        [
-          0,
-          0,
-          0,
-          0,
-          3,
-          0
-        ],
-        [
-          0,
-          0,
-          0,
-          0,
-          0,
-          0
-        ]
-      ],
-      "classification_report": {
-        "A": {
-          "precision": 1.0,
-          "recall": 1.0,
-          "f1-score": 1.0,
-          "support": 5.0
-        },
-        "BB": {
-          "precision": 0.0,
-          "recall": 0.0,
-          "f1-score": 0.0,
-          "support": 0.0
-        },
-        "IB": {
-          "precision": 0.0,
-          "recall": 0.0,
-          "f1-score": 0.0,
-          "support": 0.0
-        },
-        "MIS": {
-          "precision": 0.0,
-          "recall": 0.0,
-          "f1-score": 0.0,
-          "support": 0.0
-        },
-        "OB": {
-          "precision": 1.0,
-          "recall": 1.0,
-          "f1-score": 1.0,
-          "support": 3.0
-        },
-        "UNB": {
-          "precision": 0.0,
-          "recall": 0.0,
-          "f1-score": 0.0,
-          "support": 0.0
-        },
-        "accuracy": 1.0,
-        "macro avg": {
-          "precision": 0.3333333333333333,
-          "recall": 0.3333333333333333,
-          "f1-score": 0.3333333333333333,
-          "support": 8.0
-        },
-        "weighted avg": {
-          "precision": 1.0,
-          "recall": 1.0,
-          "f1-score": 1.0,
-          "support": 8.0
-        }
-      }
-    }
-  },
-  "decision_tree": {
-    "model_file": "decision_tree.joblib",
-    "model_version": "1.0.0",
-    "training_date": "2026-12-01 19:14:42 UTC",
-    "feature_names": [
-      "x_mean_approx",
-      "x_std_approx",
-      "x_var_approx",
-      "x_rms_approx",
-      "x_kurt_approx",
-      "x_skew_approx",
-      "x_zcr_approx",
-      "x_mcr_approx",
-      "x_entropy_approx",
-      "x_mean_d1",
-      "x_std_d1",
-      "x_var_d1",
-      "x_rms_d1",
-      "x_kurt_d1",
-      "x_skew_d1",
-      "x_entropy_d1",
-      "x_hilbert_mean",
-      "x_hilbert_std",
-      "y_mean_approx",
-      "y_std_approx",
-      "y_var_approx",
-      "y_rms_approx",
-      "y_kurt_approx",
-      "y_skew_approx",
-      "y_zcr_approx",
-      "y_mcr_approx",
-      "y_entropy_approx",
-      "y_mean_d1",
-      "y_std_d1",
-      "y_var_d1",
-      "y_rms_d1",
-      "y_kurt_d1",
-      "y_skew_d1",
-      "y_entropy_d1",
-      "y_hilbert_mean",
-      "y_hilbert_std",
-      "z_mean_approx",
-      "z_std_approx",
-      "z_var_approx",
-      "z_rms_approx",
-      "z_kurt_approx",
-      "z_skew_approx",
-      "z_zcr_approx",
-      "z_mcr_approx",
-      "z_entropy_approx",
-      "z_mean_d1",
-      "z_std_d1",
-      "z_var_d1",
-      "z_rms_d1",
-      "z_kurt_d1",
-      "z_skew_d1",
-      "z_entropy_d1",
-      "z_hilbert_mean",
-      "z_hilbert_std"
-    ],
-    "fault_classes": [
-      "A",
-      "BB",
-      "IB",
-      "MIS",
-      "OB",
-      "UNB"
-    ],
-    "wavelet": "bior3.1",
-    "wavelet_level": 1,
-    "segment_size": 2048,
-    "overlap": 0.5,
-    "sampling_rate_hz": 1500.0,
-    "hyperparameters": {
-      "max_depth": 10,
-      "min_samples_split": 5,
-      "min_samples_leaf": 2,
-      "criterion": "gini",
-      "random_state": 42
-    },
-    "evaluation_metrics": {
-      "accuracy": 0.973,
-      "precision_macro": 0.9808,
-      "precision_weighted": 0.9751,
-      "recall_macro": 0.9643,
-      "recall_weighted": 0.973,
-      "f1_macro": 0.9708,
-      "f1_weighted": 0.9725,
+=======
+      "accuracy": 0.9677,
+      "precision_macro": 0.9714,
+      "precision_weighted": 0.9724,
+      "recall_macro": 0.9714,
+      "recall_weighted": 0.9677,
+      "f1_macro": 0.9692,
+      "f1_weighted": 0.9677,
       "confusion_matrix": [
         [
-          0,
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        [
-          0,
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        [
-          0,
+          18,
+>>>>>>> Stashed changes
           0,
           18,
           3,
@@ -312,9 +333,31 @@
         [
           0,
           0,
+<<<<<<< Updated upstream
+          0,
+          0,
+          3,
+=======
+          18,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
           0,
           0,
           18,
+          0,
+          3
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          18,
+>>>>>>> Stashed changes
           0
         ],
         [
@@ -323,15 +366,23 @@
           0,
           0,
           0,
-          36
+<<<<<<< Updated upstream
+          0
+=======
+          18
+>>>>>>> Stashed changes
         ]
       ],
       "classification_report": {
         "A": {
-          "precision": 0.0,
-          "recall": 0.0,
-          "f1-score": 0.0,
-          "support": 0.0
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+<<<<<<< Updated upstream
+          "support": 5.0
+=======
+          "support": 18.0
+>>>>>>> Stashed changes
         },
         "BB": {
           "precision": 0.0,
@@ -340,10 +391,11 @@
           "support": 0.0
         },
         "IB": {
-          "precision": 1.0,
-          "recall": 0.8571428571428571,
-          "f1-score": 0.9230769230769231,
-          "support": 21.0
+<<<<<<< Updated upstream
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 0.0
         },
         "MIS": {
           "precision": 0.9230769230769231,
@@ -351,6 +403,19 @@
           "f1-score": 0.96,
           "support": 36.0
         },
+=======
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 18.0
+        },
+        "MIS": {
+          "precision": 1.0,
+          "recall": 0.8571428571428571,
+          "f1-score": 0.9230769230769231,
+          "support": 21.0
+        },
+>>>>>>> Stashed changes
         "OB": {
           "precision": 1.0,
           "recall": 1.0,
@@ -358,10 +423,11 @@
           "support": 18.0
         },
         "UNB": {
-          "precision": 1.0,
-          "recall": 1.0,
-          "f1-score": 1.0,
-          "support": 36.0
+<<<<<<< Updated upstream
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 0.0
         },
         "accuracy": 0.972972972972973,
         "macro avg": {
@@ -371,10 +437,29 @@
           "support": 111.0
         },
         "weighted avg": {
-          "precision": 0.975051975051975,
-          "recall": 0.972972972972973,
-          "f1-score": 0.9724740124740126,
-          "support": 111.0
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 8.0
+=======
+          "precision": 0.8571428571428571,
+          "recall": 1.0,
+          "f1-score": 0.9230769230769231,
+          "support": 18.0
+        },
+        "accuracy": 0.967741935483871,
+        "macro avg": {
+          "precision": 0.8095238095238094,
+          "recall": 0.8095238095238096,
+          "f1-score": 0.8076923076923078,
+          "support": 93.0
+        },
+        "weighted avg": {
+          "precision": 0.9723502304147466,
+          "recall": 0.967741935483871,
+          "f1-score": 0.967741935483871,
+          "support": 93.0
+>>>>>>> Stashed changes
         }
       }
     }
@@ -382,7 +467,11 @@
   "knn": {
     "model_file": "knn.joblib",
     "model_version": "1.0.0",
-    "training_date": "2026-12-01 19:14:42 UTC",
+<<<<<<< Updated upstream
+    "training_date": "2026-10-29 08:37:40 UTC",
+=======
+    "training_date": "2026-12-23 01:34:35 UTC",
+>>>>>>> Stashed changes
     "feature_names": [
       "x_mean_approx",
       "x_std_approx",
@@ -451,20 +540,21 @@
     "wavelet_level": 1,
     "segment_size": 2048,
     "overlap": 0.5,
-    "sampling_rate_hz": 1500.0,
+    "sampling_rate_hz": 3200.0,
     "hyperparameters": {
       "n_neighbors": 5,
       "weights": "distance",
       "metric": "minkowski"
     },
     "evaluation_metrics": {
-      "accuracy": 0.7297,
-      "precision_macro": 0.7143,
-      "precision_weighted": 0.861,
-      "recall_macro": 0.6214,
-      "recall_weighted": 0.7297,
-      "f1_macro": 0.6101,
-      "f1_weighted": 0.7024,
+<<<<<<< Updated upstream
+      "accuracy": 1.0,
+      "precision_macro": 1.0,
+      "precision_weighted": 1.0,
+      "recall_macro": 1.0,
+      "recall_weighted": 1.0,
+      "f1_macro": 1.0,
+      "f1_weighted": 1.0,
       "confusion_matrix": [
         [
           0,
@@ -485,7 +575,20 @@
         [
           3,
           0,
+=======
+      "accuracy": 0.7742,
+      "precision_macro": 0.5833,
+      "precision_weighted": 0.6774,
+      "recall_macro": 0.6667,
+      "recall_weighted": 0.7742,
+      "f1_macro": 0.6111,
+      "f1_weighted": 0.7097,
+      "confusion_matrix": [
+        [
           18,
+>>>>>>> Stashed changes
+          0,
+          0,
           0,
           0,
           0
@@ -501,9 +604,31 @@
         [
           0,
           0,
+<<<<<<< Updated upstream
+          0,
+          0,
+          3,
+=======
+          18,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          3,
+          0,
+          0,
+          0,
+          18
+        ],
+        [
+          0,
+          0,
           0,
           0,
           18,
+>>>>>>> Stashed changes
           0
         ],
         [
@@ -512,15 +637,23 @@
           0,
           0,
           0,
-          36
+<<<<<<< Updated upstream
+          0
+=======
+          18
+>>>>>>> Stashed changes
         ]
       ],
       "classification_report": {
         "A": {
-          "precision": 0.0,
-          "recall": 0.0,
-          "f1-score": 0.0,
-          "support": 0.0
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+<<<<<<< Updated upstream
+          "support": 5.0
+=======
+          "support": 18.0
+>>>>>>> Stashed changes
         },
         "BB": {
           "precision": 0.0,
@@ -529,16 +662,27 @@
           "support": 0.0
         },
         "IB": {
+<<<<<<< Updated upstream
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 0.0
+=======
           "precision": 1.0,
-          "recall": 0.8571428571428571,
-          "f1-score": 0.9230769230769231,
-          "support": 21.0
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 18.0
+>>>>>>> Stashed changes
         },
         "MIS": {
-          "precision": 1.0,
-          "recall": 0.25,
-          "f1-score": 0.4,
-          "support": 36.0
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+<<<<<<< Updated upstream
+          "support": 0.0
+=======
+          "support": 21.0
+>>>>>>> Stashed changes
         },
         "OB": {
           "precision": 1.0,
@@ -547,10 +691,11 @@
           "support": 18.0
         },
         "UNB": {
-          "precision": 0.5714285714285714,
-          "recall": 1.0,
-          "f1-score": 0.7272727272727273,
-          "support": 36.0
+<<<<<<< Updated upstream
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 0.0
         },
         "accuracy": 0.7297297297297297,
         "macro avg": {
@@ -560,10 +705,29 @@
           "support": 111.0
         },
         "weighted avg": {
-          "precision": 0.861003861003861,
-          "recall": 0.7297297297297297,
-          "f1-score": 0.7024003024003024,
-          "support": 111.0
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 8.0
+=======
+          "precision": 0.5,
+          "recall": 1.0,
+          "f1-score": 0.6666666666666666,
+          "support": 18.0
+        },
+        "accuracy": 0.7741935483870968,
+        "macro avg": {
+          "precision": 0.5833333333333334,
+          "recall": 0.6666666666666666,
+          "f1-score": 0.611111111111111,
+          "support": 93.0
+        },
+        "weighted avg": {
+          "precision": 0.6774193548387096,
+          "recall": 0.7741935483870968,
+          "f1-score": 0.7096774193548387,
+          "support": 93.0
+>>>>>>> Stashed changes
         }
       }
     }

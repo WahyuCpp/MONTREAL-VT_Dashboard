@@ -4,11 +4,58 @@ from typing import Dict, List, Tuple
 import pandas as pd
 import numpy as np
 
+from sklearn.model_selection import StratifiedGroupKFold, GroupShuffleSplit, StratifiedShuffleSplit
+
 from config.main_config import PROCESSED_DATA_DIR
-from config.ml_config import ML_WINDOW_SIZE, ML_OVERLAP
+from config.ml_config import ML_WINDOW_SIZE, ML_OVERLAP, TEST_SIZE, RANDOM_STATE
 from src.utils.logger import get_logger
 
 logger = get_logger("dataset_loader", "ml.log")
+
+
+def split_train_test_grouped(
+    X: np.ndarray,
+    y: np.ndarray,
+    groups: np.ndarray,
+    test_size: float = TEST_SIZE,
+    random_state: int = RANDOM_STATE,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Split features into train/test indices without leaking source files.
+
+    Uses StratifiedGroupKFold when enough distinct groups exist so that every
+    multi-file class (including Healthy 'A') is represented in the test set while
+    keeping all classes present in the training set. Falls back to
+    GroupShuffleSplit or StratifiedShuffleSplit for small datasets.
+    """
+    unique_groups = np.unique(groups)
+    all_classes = set(np.unique(y))
+
+    if len(unique_groups) >= 5:
+        n_splits = max(2, min(len(unique_groups), round(1.0 / test_size)))
+        sgkf = StratifiedGroupKFold(
+            n_splits=n_splits, shuffle=True, random_state=random_state
+        )
+        best_split = None
+        best_test_classes = -1
+        for train_idx, test_idx in sgkf.split(X, y, groups=groups):
+            if set(np.unique(y[train_idx])) == all_classes:
+                n_test_classes = len(np.unique(y[test_idx]))
+                if n_test_classes > best_test_classes:
+                    best_test_classes = n_test_classes
+                    best_split = (train_idx, test_idx)
+        if best_split is not None:
+            return best_split
+
+    if len(unique_groups) >= 4:
+        gss = GroupShuffleSplit(
+            n_splits=1, test_size=test_size, random_state=random_state
+        )
+        return next(gss.split(X, y, groups=groups))
+
+    sss = StratifiedShuffleSplit(
+        n_splits=1, test_size=test_size, random_state=random_state
+    )
+    return next(sss.split(X, y))
 
 def get_processed_files_by_class(
     base_dir: str | Path = PROCESSED_DATA_DIR,

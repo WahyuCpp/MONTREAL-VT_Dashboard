@@ -3,6 +3,17 @@
 Changes the project will be documented in this changelog.md
 
 ## [Unreleased]
+### Added
+- list 1
+- list 2
+
+## [23/12/2026]
+### Added
+- Changed machine learning pipeline and adding hyperparameters.
+- Updated ML_Documentation.ipynb evaluation with decision tree structures and KNN PCA.
+
+
+## [13/12/2026]
 ### Added 
 - Added CHANGELOG.md to the root folder.
 - Renamed the variable in severity.py, threshold plot in severity card in dashboard is changed.

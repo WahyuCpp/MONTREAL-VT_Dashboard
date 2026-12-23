@@ -6,10 +6,9 @@ import numpy as np
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import StratifiedShuffleSplit, GroupShuffleSplit
-
 from config.main_config import TRAINING_DATA_DIR
 from config.ml_config import HYPERPARAMETERS, TEST_SIZE, RANDOM_STATE
+from src.ml.dataset_loader import split_train_test_grouped
 from src.ml.evaluate_models import evaluate_classifier
 from src.ml.model_utils import save_model
 from src.utils.logger import get_logger
@@ -29,15 +28,10 @@ def train_logistic_regression(
     y = df["fault_label"].values
     groups = df["source_file"].values
 
-    # Group-aware splitting to prevent segment leakage between train and test
-    unique_groups = np.unique(groups)
-    if len(unique_groups) >= 4:
-        gss = GroupShuffleSplit(n_splits=1, test_size=TEST_SIZE, random_state=RANDOM_STATE)
-        train_idx, test_idx = next(gss.split(X, y, groups=groups))
-    else:
-        # Fallback to stratified split if too few distinct files
-        sss = StratifiedShuffleSplit(n_splits=1, test_size=TEST_SIZE, random_state=RANDOM_STATE)
-        train_idx, test_idx = next(sss.split(X, y))
+    # Group-aware stratified splitting to prevent segment leakage while keeping classes in test
+    train_idx, test_idx = split_train_test_grouped(
+        X, y, groups, test_size=TEST_SIZE, random_state=RANDOM_STATE
+    )
 
     X_train, X_test = X[train_idx], X[test_idx]
     y_train, y_test = y[train_idx], y[test_idx]

@@ -17,7 +17,7 @@ DISPLAY_BUFFER_SIZE = 2048
 # Pd: pitch diameter (mm)
 # contact_angle_deg: contact angle (degrees, typically 0 for radial ball bearings)
 BEARING_CONFIG = {
-    "model": "6205-2RS",
+    "model": "6205-2RS", #Default bearing model
     "number_of_rolling_elements": 9,  # Nb
     "ball_diameter": 7.94,            # Bd (mm)
     "pitch_diameter": 39.04,          # Pd (mm)

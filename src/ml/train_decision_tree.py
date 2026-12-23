@@ -5,10 +5,9 @@ import pandas as pd
 import numpy as np
 from sklearn.pipeline import Pipeline
 from sklearn.tree import DecisionTreeClassifier
-from sklearn.model_selection import StratifiedShuffleSplit, GroupShuffleSplit
-
 from config.main_config import TRAINING_DATA_DIR
 from config.ml_config import HYPERPARAMETERS, TEST_SIZE, RANDOM_STATE
+from src.ml.dataset_loader import split_train_test_grouped
 from src.ml.evaluate_models import evaluate_classifier
 from src.ml.model_utils import save_model
 from src.utils.logger import get_logger
@@ -28,13 +27,9 @@ def train_decision_tree(
     y = df["fault_label"].values
     groups = df["source_file"].values
 
-    unique_groups = np.unique(groups)
-    if len(unique_groups) >= 4:
-        gss = GroupShuffleSplit(n_splits=1, test_size=TEST_SIZE, random_state=RANDOM_STATE)
-        train_idx, test_idx = next(gss.split(X, y, groups=groups))
-    else:
-        sss = StratifiedShuffleSplit(n_splits=1, test_size=TEST_SIZE, random_state=RANDOM_STATE)
-        train_idx, test_idx = next(sss.split(X, y))
+    train_idx, test_idx = split_train_test_grouped(
+        X, y, groups, test_size=TEST_SIZE, random_state=RANDOM_STATE
+    )
 
     X_train, X_test = X[train_idx], X[test_idx]
     y_train, y_test = y[train_idx], y[test_idx]

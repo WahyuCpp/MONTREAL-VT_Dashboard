@@ -6,7 +6,7 @@ ML_WINDOW_SIZE = 2048
 ML_OVERLAP = 0.5
 
 # Discrete Wavelet Transform settings
-WAVELET = "bior3.1"
+WAVELET = "bior3.1" # Biorthogonal wavelet
 WAVELET_LEVEL = 1
 
 # Train/Test evaluation settings

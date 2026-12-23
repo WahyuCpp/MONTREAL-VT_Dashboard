@@ -340,7 +340,7 @@ class MonitoringService:
             tolerance_percent=FAULT_FREQUENCY_CONFIG.get("frequency_tolerance_percent", 3.0),
         )
 
-        # 5. NEW: Bearing fault frequency analysis using envelope analysis (Hilbert demodulation)
+        # 5. Bearing fault frequency analysis using envelope analysis (Hilbert demodulation)
         envelope_analysis = analyze_bearing_envelope(
             acceleration_signal=win_x,
             sampling_rate=fs,

@@ -10,9 +10,22 @@
     "bearing": {
         "model": "6206",
         "use_manual_frequencies": false,
+<<<<<<< Updated upstream
         "number_of_rolling_elements": 9,
         "ball_diameter": 9.53,
         "pitch_diameter": 46.0,
         "contact_angle_deg": 0.0
+=======
+        "number_of_rolling_elements": 7,
+        "ball_diameter": 3.969,
+        "pitch_diameter": 15,
+        "contact_angle_deg": 0,
+        "manual_bpfo": null,
+        "manual_bpfi": null,
+        "manual_bsf": null,
+        "manual_ftf": null,
+        "envelope_filter_low_hz": 80,
+        "envelope_filter_high_hz": 450
+>>>>>>> Stashed changes
     }
 }

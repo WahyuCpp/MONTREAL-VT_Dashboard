@@ -2,16 +2,15 @@
 
 Changes the project will be documented in this changelog.md
 
-## [Unreleased]
+## [25/13/2026]
 ### Added
-- list 1
-- list 2
+- Updated .gitignore
+- Deleted cached files
 
 ## [23/12/2026]
 ### Added
 - Changed machine learning pipeline and adding hyperparameters.
 - Updated ML_Documentation.ipynb evaluation with decision tree structures and KNN PCA.
-
 
 ## [13/12/2026]
 ### Added 

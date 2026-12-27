@@ -20,7 +20,7 @@
         "manual_bpfi": null,
         "manual_bsf": null,
         "manual_ftf": null,
-        "envelope_filter_low_hz": 100,
+        "envelope_filter_low_hz": 50,
         "envelope_filter_high_hz": 450
     }
 }

@@ -192,3 +192,66 @@ test('spectral cards render results and terminal unavailable states', () => {
     assert.match(table.innerHTML, /No FFT analysis result was received/);
     assert.doesNotMatch(table.innerHTML, /Evaluating|Buffering/);
 });
+
+test('current and temperature trends sample at 1s/5s intervals and scale to 10s/1min date axes', () => {
+    const dashboard = loadDashboard({});
+    const baseMs = Date.UTC(2026, 11, 27, 12, 0, 0);
+
+    // First packet at t=0s: all three trend plots render immediately
+    dashboard.updatePlots(
+        { has_measurements: true, timestamp: '2026-07-12 13:15:00.000', total_samples: 1 },
+        0.5, 0.40, 42.0, baseMs
+    );
+
+    // Sub-second packet at t=0.5s: should accumulate without re-rendering current/temp/severity
+    const callsBeforeSubsecond = dashboard.plotCalls.length;
+    dashboard.updatePlots(
+        { has_measurements: true, timestamp: '2026-07-12 13:15:00.050', total_samples: 2 },
+        0.7, 0.60, 44.0, baseMs + 500
+    );
+    assert.equal(dashboard.plotCalls.length, callsBeforeSubsecond);
+
+    // Packet at t=1.0s: current (1s) and severity (1s) update with averaged values; temperature (5s) does not
+    dashboard.updatePlots(
+        { has_measurements: true, timestamp: '2026-07-12 13:15:00.100', total_samples: 3 },
+        0.9, 0.80, 46.0, baseMs + 1000
+    );
+    const currCall1s = dashboard.plotCalls.filter(([name]) => name === 'plotCurrent').at(-1);
+    assert.equal(currCall1s[1][0].x.length, 2);
+    assert.equal(currCall1s[1][0].y[1], 0.7); // average of 0.60 and 0.80
+    assert.equal(currCall1s[2].xaxis.type, 'date');
+    assert.equal(
+        currCall1s[2].xaxis.range[1].getTime() - currCall1s[2].xaxis.range[0].getTime(),
+        10000
+    );
+    assert.equal(dashboard.plotCalls.filter(([name]) => name === 'plotTemperature').length, 1);
+
+    // Packet at t=5.0s: temperature updates with averaged value and 60s window
+    dashboard.updatePlots(
+        { has_measurements: true, timestamp: '2026-07-12 13:15:00.500', total_samples: 4 },
+        0.6, 0.50, 48.0, baseMs + 5000
+    );
+    const tempCalls = dashboard.plotCalls.filter(([name]) => name === 'plotTemperature');
+    assert.equal(tempCalls.length, 2);
+    const tempCall5s = tempCalls.at(-1);
+    assert.equal(tempCall5s[1][0].x.length, 2);
+    assert.equal(tempCall5s[1][0].y[1], 46.0); // average of 44.0, 46.0, 48.0
+    assert.equal(tempCall5s[2].xaxis.type, 'date');
+    assert.equal(
+        tempCall5s[2].xaxis.range[1].getTime() - tempCall5s[2].xaxis.range[0].getTime(),
+        60000
+    );
+
+    // Packet at t=12.0s: current window prunes points older than 10s
+    dashboard.updatePlots(
+        { has_measurements: true, timestamp: '2026-07-12 13:15:01.200', total_samples: 5 },
+        0.6, 0.55, 48.5, baseMs + 12000
+    );
+    const currCall12s = dashboard.plotCalls.filter(([name]) => name === 'plotCurrent').at(-1);
+    assert.ok(currCall12s[1][0].x.every((dt) => dt.getTime() >= baseMs + 2000));
+
+    // Reset clears trend buffers cleanly
+    dashboard.clearTrendBuffers();
+    const currReset = dashboard.plotCalls.filter(([name]) => name === 'plotCurrent').at(-1);
+    assert.equal(currReset[1][0].x.length, 0);
+});

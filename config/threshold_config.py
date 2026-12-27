@@ -33,3 +33,15 @@ VIBRATION_SEVERITY_LIMITS = {
     "zone_d_unacceptable": 4.50,        # > 4.50: Unacceptable / damage risk
 }
 
+# Sensor sampling and dashboard trend display configuration
+MONITORING_TREND_CONFIG = {
+    "current_sampling_rate_hz": 100.0,        # Winding current sensor sampling rate (Hz)
+    "current_update_interval_sec": 1.0,       # Dashboard current trend update period (s)
+    "current_window_seconds": 10.0,           # Current trend rolling time window (s)
+    "temperature_sampling_interval_sec": 3.0, # LM35 temperature sensor sampling period (s)
+    "temperature_update_interval_sec": 5.0,   # Dashboard temperature trend update period (s)
+    "temperature_window_seconds": 60.0,       # Temperature trend rolling time window (1 minute)
+    "severity_update_interval_sec": 1.0,      # Dashboard vibration severity trend update period (s)
+    "severity_window_seconds": 60.0,          # Vibration severity trend rolling time window (s)
+}
+

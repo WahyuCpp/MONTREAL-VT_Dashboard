@@ -269,7 +269,7 @@
         <div class="card h-100">
             <div class="card-header">
                 <span>Motor Current Trend</span>
-                <!-- <span class="small text-muted">Limit: 0.5 (A)</span> -->
+                <span class="small text-muted" id="currentTrendSubtitle">10s window | 1s update</span>
             </div>
             <div class="card-body p-2">
                 <div id="plotCurrent" class="plot-container-sm"></div>
@@ -282,7 +282,7 @@
         <div class="card h-100">
             <div class="card-header">
                 <span>Casing Temperature Trend</span>
-                <!-- <span class="small text-muted">Limit: 70 (°C)</span> -->
+                <span class="small text-muted" id="tempTrendSubtitle">1 min window | 5s update</span>
             </div>
             <div class="card-body p-2">
                 <div id="plotTemperature" class="plot-container-sm"></div>
@@ -659,5 +659,8 @@
 {% endblock %}
 
 {% block scripts %}
+<script>
+window.MONITORING_TREND_CONFIG = {{ (trend_config or {}) | tojson }};
+</script>
 <script src="/static/js/dashboard.js"></script>
 {% endblock %}

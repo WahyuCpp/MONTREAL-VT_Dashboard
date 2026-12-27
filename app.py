@@ -25,6 +25,7 @@ from config.main_config import (
     SERIAL_SAMPLING_RATE,
     SUPPORTED_BAUD_RATES,
 )
+from config.threshold_config import MONITORING_TREND_CONFIG
 from src.acquisition.future_live_source import list_available_serial_ports
 from src.database.connection import get_db_status
 from src.database.repository import ReadingRepository
@@ -84,6 +85,7 @@ async def page_dashboard(request: Request):
             "active_page": "dashboard",
             "machine": monitoring_service.config_manager.config,
             "machine_calculations": monitoring_service.config_manager.calculate_frequencies(),
+            "trend_config": MONITORING_TREND_CONFIG,
         },
     )
 

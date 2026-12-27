@@ -17,11 +17,13 @@
                         <div class="stat-label">Total Stored Readings</div>
                         <div class="stat-value text-info" id="totalRecordsCount">0</div>
                     </div>
-                    <div class="col-md-3">
-                        <div class="stat-label">Table Name</div>
-                        <div class="small text-white"><code>MONTREAL_VT_reading_data</code></div>
+                    <div class="col-md-4">
+                        <div class="stat-label">Separated Tables</div>
+                        <div class="small text-white">
+                            <code>accelerometer_readings</code>, <code>monitoring_readings</code>, <code>user_auth</code>
+                        </div>
                     </div>
-                    <div class="col-md-6 text-end">
+                    <div class="col-md-5 text-end">
                         <a href="/api/database/export" class="btn btn-outline-info btn-sm me-2">
                             📥 Export All to CSV
                         </a>
@@ -39,7 +41,15 @@
 <div class="card mb-3">
     <div class="card-body py-2">
         <form id="filterForm" class="row g-2 align-items-center">
-            <div class="col-md-3">
+            <div class="col-md-2">
+                <label class="small text-muted mb-1">Table</label>
+                <select id="filterTable" class="form-select-dark w-100">
+                    <option value="combined" selected>Combined View</option>
+                    <option value="accelerometer">Accelerometer</option>
+                    <option value="monitoring">Monitoring</option>
+                </select>
+            </div>
+            <div class="col-md-2">
                 <label class="small text-muted mb-1">Machine ID</label>
                 <select id="filterMachine" class="form-select-dark w-100">
                     <option value="">All Machines</option>
@@ -60,7 +70,7 @@
                     <option value="1000">Latest 1000 records</option>
                 </select>
             </div>
-            <div class="col-md-3 d-flex align-items-end">
+            <div class="col-md-2 d-flex align-items-end">
                 <button type="submit" class="btn btn-primary btn-sm w-100">Apply Filters</button>
             </div>
         </form>
@@ -87,8 +97,8 @@
                         <th>Acc Z</th>
                         <th>Current (A)</th>
                         <th>Temp (°C)</th>
-                        <th>RPM</th>
                         <th>Class</th>
+                        <th>Created At</th>
                     </tr>
                 </thead>
                 <tbody id="recordsTableBody">
@@ -108,7 +118,7 @@
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-                <p>This action will permanently purge all sensor readings from <code>MONTREAL_VT_reading_data</code>.</p>
+                <p>This action will permanently purge all sensor readings from <code>accelerometer_readings</code> and <code>monitoring_readings</code>.</p>
                 <p class="small text-warning">Per Section 50 requirements, historical records are preserved indefinitely until manual deletion is explicitly confirmed.</p>
                 <div class="mb-3">
                     <label class="form-label small text-muted">Type <strong>CONFIRM_DELETE</strong> to proceed:</label>
@@ -127,11 +137,12 @@
 {% block scripts %}
 <script>
 async function loadTable() {
+    const table = document.getElementById('filterTable').value;
     const machine = document.getElementById('filterMachine').value;
     const fault = document.getElementById('filterFault').value;
     const limit = document.getElementById('filterLimit').value;
 
-    const url = `/api/database/records?limit=${limit}&machine_id=${machine}&fault_label=${fault}`;
+    const url = `/api/database/records?table=${table}&limit=${limit}&machine_id=${machine}&fault_label=${fault}`;
     const res = await fetch(url);
     if (!res.ok) return;
     const data = await res.json();
@@ -153,13 +164,13 @@ async function loadTable() {
                 <td>${r.machine_id}</td>
                 <td class="small text-muted">${r.source_file || '-'}</td>
                 <td class="font-monospace small">${r.timestamp}</td>
-                <td>${r.x.toFixed(3)}</td>
-                <td>${r.y.toFixed(3)}</td>
-                <td>${r.z.toFixed(3)}</td>
-                <td>${r.current.toFixed(2)}</td>
-                <td>${r.temperature.toFixed(1)}</td>
-                <td>${r.rpm ? r.rpm.toFixed(0) : '-'}</td>
+                <td>${r.x != null ? Number(r.x).toFixed(3) : '-'}</td>
+                <td>${r.y != null ? Number(r.y).toFixed(3) : '-'}</td>
+                <td>${r.z != null ? Number(r.z).toFixed(3) : '-'}</td>
+                <td>${r.current != null ? Number(r.current).toFixed(2) : '-'}</td>
+                <td>${r.temperature != null ? Number(r.temperature).toFixed(1) : '-'}</td>
                 <td><span class="badge-custom badge-info">${r.fault_label}</span></td>
+                <td class="small text-muted">${r.created_at || '-'}</td>
             </tr>
         `;
     }

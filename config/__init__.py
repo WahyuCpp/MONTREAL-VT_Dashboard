@@ -47,6 +47,7 @@ from config.threshold_config import (
     CURRENT_LIMITS,
     TEMPERATURE_LIMITS,
     VIBRATION_SEVERITY_LIMITS,
+    MONITORING_TREND_CONFIG,
 )
 from config.ml_config import (
     ML_WINDOW_SIZE,

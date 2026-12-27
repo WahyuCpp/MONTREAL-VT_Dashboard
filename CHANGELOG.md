@@ -2,7 +2,18 @@
 
 Changes the project will be documented in this changelog.md
 
-## [25/13/2026]
+## [27/12/2026]
+### Added
+- Updated database schema and architecture
+    - Moved and deleted MONTREAL_VT_reading_data.
+    - Splitted MONTREAL_VT_reading_data to accelerometer_reading, monitoring_reading, and user_auth.
+- Updated current and temperature trending
+    - Updated SCT-013 sampling rate to 100 Hz.
+    - Updated LM35 sampling rate 3s.
+    - Updated current trending card update period to 1s. Window: 10s.
+    - Updated temperature trending card update period to 5s. Window: 1min.
+
+## [25/12/2026]
 ### Added
 - Updated .gitignore
 - Deleted cached files

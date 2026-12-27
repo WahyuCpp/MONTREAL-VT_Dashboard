@@ -16,12 +16,24 @@ const darkLayoutBase = {
     showlegend: true
 };
 
-// Rolling trend history buffers
-const maxTrendPoints = 60;
-const historyTime = [];
-const historyVelocityRms = [];
-const historyCurrent = [];
-const historyTemp = [];
+// Rolling trend history buffers and sampling configuration
+const rawTrendConfig = (typeof window !== 'undefined' && window.MONITORING_TREND_CONFIG) || {};
+const TREND_SETTINGS = {
+    severityUpdateMs: (Number(rawTrendConfig.severity_update_interval_sec) || 1.0) * 1000,
+    severityWindowMs: (Number(rawTrendConfig.severity_window_seconds) || 60.0) * 1000,
+    currentUpdateMs: (Number(rawTrendConfig.current_update_interval_sec) || 1.0) * 1000,
+    currentWindowMs: (Number(rawTrendConfig.current_window_seconds) || 10.0) * 1000,
+    tempUpdateMs: (Number(rawTrendConfig.temperature_update_interval_sec) || 5.0) * 1000,
+    tempWindowMs: (Number(rawTrendConfig.temperature_window_seconds) || 60.0) * 1000,
+};
+
+function createTrendState() {
+    return { times: [], values: [], lastUpdateMs: null, sum: 0, count: 0 };
+}
+
+const severityTrend = createTrendState();
+const currentTrend = createTrendState();
+const tempTrend = createTrendState();
 
 let isPaused = false;
 let activeSourceMode = 'csv';
@@ -88,7 +100,7 @@ function initPlots() {
         ...darkLayoutBase,
         margin: { l: 45, r: 15, t: 15, b: 30 },
         showlegend: false,
-        xaxis: { ...darkLayoutBase.xaxis, title: { text: 'Time', font: { size: 10 } }, type: 'category', nticks: 6 },
+        xaxis: buildTrendXAxis([], TREND_SETTINGS.severityWindowMs),
         yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Velocity RMS (mm/s)', font: { size: 10 } } },
         shapes: [
             { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 0.71, y1: 0.71, line: { color: '#22c55e', dash: 'dot', width: 1 } },
@@ -99,12 +111,12 @@ function initPlots() {
     Plotly.newPlot('plotSeverity', [traceSev], layoutSev, { responsive: true, displayModeBar: false });
 
     // 5. Current Trend Plot
-    const traceCurr = { x: [], y: [], name: 'Current', mode: 'lines', line: { color: '#fbbf24', width: 2 } };
+    const traceCurr = { x: [], y: [], name: 'Current', mode: 'lines+markers', marker: { size: 4 }, line: { color: '#fbbf24', width: 2 } };
     const layoutCurr = {
         ...darkLayoutBase,
         margin: { l: 45, r: 15, t: 15, b: 30 },
         showlegend: false,
-        xaxis: { ...darkLayoutBase.xaxis, title: { text: 'Time', font: { size: 10 } }, type: 'category', nticks: 6 },
+        xaxis: buildTrendXAxis([], TREND_SETTINGS.currentWindowMs),
         yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Current (A)', font: { size: 10 } } },
         shapes: [
             { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 0.5, y1: 0.5, line: { color: '#ef4444', dash: 'dot', width: 1 } }
@@ -113,12 +125,12 @@ function initPlots() {
     Plotly.newPlot('plotCurrent', [traceCurr], layoutCurr, { responsive: true, displayModeBar: false });
 
     // 6. Temperature Trend Plot
-    const traceTemp = { x: [], y: [], name: 'Temp', mode: 'lines', line: { color: '#f87171', width: 2 } };
+    const traceTemp = { x: [], y: [], name: 'Temp', mode: 'lines+markers', marker: { size: 4 }, line: { color: '#f87171', width: 2 } };
     const layoutTemp = {
         ...darkLayoutBase,
         margin: { l: 45, r: 15, t: 15, b: 30 },
         showlegend: false,
-        xaxis: { ...darkLayoutBase.xaxis, title: { text: 'Time', font: { size: 10 } }, type: 'category', nticks: 6 },
+        xaxis: buildTrendXAxis([], TREND_SETTINGS.tempWindowMs),
         yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Temp (°C)', font: { size: 10 } } },
         shapes: [
             { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 70.0, y1: 70.0, line: { color: '#ef4444', dash: 'dot', width: 1 } }
@@ -329,8 +341,52 @@ function renderMLProbabilities(probs) {
     container.innerHTML = html;
 }
 
+function buildTrendXAxis(times, windowMs) {
+    const axis = {
+        ...darkLayoutBase.xaxis,
+        title: { text: 'Time', font: { size: 10 } },
+        type: 'date',
+        tickformat: '%H:%M:%S',
+        nticks: 6,
+    };
+    if (times.length > 0) {
+        const latestMs = times[times.length - 1].getTime();
+        const earliestMs = times[0].getTime();
+        const startMs = (latestMs - earliestMs) >= windowMs ? (latestMs - windowMs) : earliestMs;
+        axis.range = [new Date(startMs), new Date(startMs + windowMs)];
+    }
+    return axis;
+}
+
+function recordTrendSample(trend, rawValue, nowMs, updateIntervalMs, windowMs) {
+    const value = Number(rawValue);
+    if (!Number.isFinite(value)) return false;
+
+    trend.sum += value;
+    trend.count += 1;
+
+    if (trend.lastUpdateMs !== null && (nowMs - trend.lastUpdateMs) < updateIntervalMs) {
+        return false;
+    }
+
+    const avgValue = trend.sum / trend.count;
+    trend.sum = 0;
+    trend.count = 0;
+    trend.lastUpdateMs = nowMs;
+
+    trend.times.push(new Date(nowMs));
+    trend.values.push(avgValue);
+
+    const cutoffMs = nowMs - windowMs;
+    while (trend.times.length > 1 && trend.times[0].getTime() < cutoffMs) {
+        trend.times.shift();
+        trend.values.shift();
+    }
+    return true;
+}
+
 // Fast plot updating using Plotly.react
-function updatePlots(data, velocityRms, currVal, tempVal) {
+function updatePlots(data, velocityRms, currVal, tempVal, nowMs = Date.now()) {
     const wf = data.waveform || {};
     const fft = data.fft || {};
 
@@ -368,7 +424,7 @@ function updatePlots(data, velocityRms, currVal, tempVal) {
         }, { responsive: true, displayModeBar: false });
     }
 
-    // 3. Trend plots: Append measurement points only when new valid data arrives
+    // 3. Trend plots: Sample and render each trend at its configured update period & window
     const currentTs = data.timestamp || '';
     const currentIndex = data.total_samples !== undefined ? data.total_samples : -1;
     const isNewData = data.has_measurements && (currentTs !== lastIngestedTimestamp || currentIndex !== lastIngestedIndex);
@@ -377,71 +433,52 @@ function updatePlots(data, velocityRms, currVal, tempVal) {
         lastIngestedTimestamp = currentTs;
         lastIngestedIndex = currentIndex;
 
-        // Clean time label (e.g. HH:MM:SS)
-        let timeLabel = '';
-        if (currentTs && currentTs.length >= 8) {
-            const parts = currentTs.split(' ');
-            timeLabel = parts[parts.length - 1].split('.')[0];
-        } else {
-            const d = new Date();
-            timeLabel = d.toTimeString().split(' ')[0];
+        if (recordTrendSample(severityTrend, velocityRms, nowMs, TREND_SETTINGS.severityUpdateMs, TREND_SETTINGS.severityWindowMs)) {
+            Plotly.react('plotSeverity', [
+                { x: severityTrend.times.slice(), y: severityTrend.values.slice(), name: 'Velocity RMS', mode: 'lines+markers', line: { color: '#38bdf8', width: 2 } }
+            ], {
+                ...darkLayoutBase,
+                margin: { l: 45, r: 15, t: 15, b: 30 },
+                showlegend: false,
+                xaxis: buildTrendXAxis(severityTrend.times, TREND_SETTINGS.severityWindowMs),
+                yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Velocity RMS (mm/s)', font: { size: 10 } } },
+                shapes: [
+                    { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 0.71, y1: 0.71, line: { color: '#22c55e', dash: 'dot', width: 1 } },
+                    { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 1.80, y1: 1.80, line: { color: '#f59e0b', dash: 'dot', width: 1 } },
+                    { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 4.50, y1: 4.50, line: { color: '#ef4444', dash: 'dot', width: 1 } },
+                ]
+            }, { responsive: true, displayModeBar: false });
         }
 
-        historyTime.push(timeLabel);
-        historyVelocityRms.push(Number(velocityRms));
-        historyCurrent.push(Number(currVal));
-        historyTemp.push(Number(tempVal));
-
-        if (historyTime.length > maxTrendPoints) {
-            historyTime.shift();
-            historyVelocityRms.shift();
-            historyCurrent.shift();
-            historyTemp.shift();
+        if (recordTrendSample(currentTrend, currVal, nowMs, TREND_SETTINGS.currentUpdateMs, TREND_SETTINGS.currentWindowMs)) {
+            Plotly.react('plotCurrent', [
+                { x: currentTrend.times.slice(), y: currentTrend.values.slice(), name: 'Current', mode: 'lines+markers', marker: { size: 4 }, line: { color: '#fbbf24', width: 2 } }
+            ], {
+                ...darkLayoutBase,
+                margin: { l: 45, r: 15, t: 15, b: 30 },
+                showlegend: false,
+                xaxis: buildTrendXAxis(currentTrend.times, TREND_SETTINGS.currentWindowMs),
+                yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Current (A)', font: { size: 10 } } },
+                shapes: [
+                    { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 0.5, y1: 0.5, line: { color: '#ef4444', dash: 'dot', width: 1 } }
+                ]
+            }, { responsive: true, displayModeBar: false });
         }
 
-        // Render Severity Trend
-        Plotly.react('plotSeverity', [
-            { x: historyTime.slice(), y: historyVelocityRms.slice(), name: 'Velocity RMS', mode: 'lines+markers', line: { color: '#38bdf8', width: 2 } }
-        ], {
-            ...darkLayoutBase,
-            margin: { l: 45, r: 15, t: 15, b: 30 },
-            showlegend: false,
-            xaxis: { ...darkLayoutBase.xaxis, title: { text: 'Time', font: { size: 10 } }, type: 'category', nticks: 6 },
-            yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Velocity RMS (mm/s)', font: { size: 10 } } },
-            shapes: [
-                { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 0.71, y1: 0.71, line: { color: '#22c55e', dash: 'dot', width: 1 } },
-                { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 1.80, y1: 1.80, line: { color: '#f59e0b', dash: 'dot', width: 1 } },
-                { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 4.50, y1: 4.50, line: { color: '#ef4444', dash: 'dot', width: 1 } },
-            ]
-        }, { responsive: true, displayModeBar: false });
-
-        // Render Current Trend
-        Plotly.react('plotCurrent', [
-            { x: historyTime.slice(), y: historyCurrent.slice(), name: 'Current', mode: 'lines+markers', marker: { size: 3 }, line: { color: '#fbbf24', width: 2 } }
-        ], {
-            ...darkLayoutBase,
-            margin: { l: 45, r: 15, t: 15, b: 30 },
-            showlegend: false,
-            xaxis: { ...darkLayoutBase.xaxis, title: { text: 'Time', font: { size: 10 } }, type: 'category', nticks: 6 },
-            yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Current (A)', font: { size: 10 } } },
-            shapes: [
-                { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 0.5, y1: 0.5, line: { color: '#ef4444', dash: 'dot', width: 1 } }
-            ]
-        }, { responsive: true, displayModeBar: false });
-
-        // Render Temperature Trend
-        Plotly.react('plotTemperature', [
-            { x: historyTime.slice(), y: historyTemp.slice(), name: 'Temp', mode: 'lines+markers', marker: { size: 3 }, line: { color: '#f87171', width: 2 } }
-        ], {
-            ...darkLayoutBase,
-            margin: { l: 45, r: 15, t: 15, b: 30 },
-            showlegend: false,
-            xaxis: { ...darkLayoutBase.xaxis, title: { text: 'Time', font: { size: 10 } }, type: 'category', nticks: 6 },
-            yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Temp (°C)', font: { size: 10 } } },
-            shapes: [
-                { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 70.0, y1: 70.0, line: { color: '#ef4444', dash: 'dot', width: 1 } }
-            ]
-        }, { responsive: true, displayModeBar: false });
+        if (recordTrendSample(tempTrend, tempVal, nowMs, TREND_SETTINGS.tempUpdateMs, TREND_SETTINGS.tempWindowMs)) {
+            Plotly.react('plotTemperature', [
+                { x: tempTrend.times.slice(), y: tempTrend.values.slice(), name: 'Temp', mode: 'lines+markers', marker: { size: 4 }, line: { color: '#f87171', width: 2 } }
+            ], {
+                ...darkLayoutBase,
+                margin: { l: 45, r: 15, t: 15, b: 30 },
+                showlegend: false,
+                xaxis: buildTrendXAxis(tempTrend.times, TREND_SETTINGS.tempWindowMs),
+                yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Temp (°C)', font: { size: 10 } } },
+                shapes: [
+                    { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 70.0, y1: 70.0, line: { color: '#ef4444', dash: 'dot', width: 1 } }
+                ]
+            }, { responsive: true, displayModeBar: false });
+        }
     }
 }
 
@@ -801,12 +838,19 @@ function updateBearingEnvelopeAnalysis(env, bearingFrequencies) {
     }
 }
 
+function resetTrendState(trend) {
+    trend.times.length = 0;
+    trend.values.length = 0;
+    trend.lastUpdateMs = null;
+    trend.sum = 0;
+    trend.count = 0;
+}
+
 // Reset Trend Buffers cleanly
 function clearTrendBuffers() {
-    historyTime.length = 0;
-    historyVelocityRms.length = 0;
-    historyCurrent.length = 0;
-    historyTemp.length = 0;
+    resetTrendState(severityTrend);
+    resetTrendState(currentTrend);
+    resetTrendState(tempTrend);
     lastIngestedTimestamp = null;
     lastIngestedIndex = -1;
 
@@ -815,24 +859,35 @@ function clearTrendBuffers() {
         ...darkLayoutBase,
         margin: { l: 45, r: 15, t: 15, b: 30 },
         showlegend: false,
-        xaxis: { ...darkLayoutBase.xaxis, title: { text: 'Time', font: { size: 10 } }, type: 'category' },
-        yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Velocity RMS (mm/s)', font: { size: 10 } } }
+        xaxis: buildTrendXAxis([], TREND_SETTINGS.severityWindowMs),
+        yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Velocity RMS (mm/s)', font: { size: 10 } } },
+        shapes: [
+            { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 0.71, y1: 0.71, line: { color: '#22c55e', dash: 'dot', width: 1 } },
+            { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 1.80, y1: 1.80, line: { color: '#f59e0b', dash: 'dot', width: 1 } },
+            { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 4.50, y1: 4.50, line: { color: '#ef4444', dash: 'dot', width: 1 } },
+        ]
     }, { responsive: true, displayModeBar: false });
 
-    Plotly.react('plotCurrent', [{ x: [], y: [], name: 'Current', mode: 'lines', line: { color: '#fbbf24', width: 2 } }], {
+    Plotly.react('plotCurrent', [{ x: [], y: [], name: 'Current', mode: 'lines+markers', marker: { size: 4 }, line: { color: '#fbbf24', width: 2 } }], {
         ...darkLayoutBase,
         margin: { l: 45, r: 15, t: 15, b: 30 },
         showlegend: false,
-        xaxis: { ...darkLayoutBase.xaxis, title: { text: 'Time', font: { size: 10 } }, type: 'category' },
-        yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Current (A)', font: { size: 10 } } }
+        xaxis: buildTrendXAxis([], TREND_SETTINGS.currentWindowMs),
+        yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Current (A)', font: { size: 10 } } },
+        shapes: [
+            { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 0.5, y1: 0.5, line: { color: '#ef4444', dash: 'dot', width: 1 } }
+        ]
     }, { responsive: true, displayModeBar: false });
 
-    Plotly.react('plotTemperature', [{ x: [], y: [], name: 'Temp', mode: 'lines', line: { color: '#f87171', width: 2 } }], {
+    Plotly.react('plotTemperature', [{ x: [], y: [], name: 'Temp', mode: 'lines+markers', marker: { size: 4 }, line: { color: '#f87171', width: 2 } }], {
         ...darkLayoutBase,
         margin: { l: 45, r: 15, t: 15, b: 30 },
         showlegend: false,
-        xaxis: { ...darkLayoutBase.xaxis, title: { text: 'Time', font: { size: 10 } }, type: 'category' },
-        yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Temp (°C)', font: { size: 10 } } }
+        xaxis: buildTrendXAxis([], TREND_SETTINGS.tempWindowMs),
+        yaxis: { ...darkLayoutBase.yaxis, title: { text: 'Temp (°C)', font: { size: 10 } } },
+        shapes: [
+            { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 70.0, y1: 70.0, line: { color: '#ef4444', dash: 'dot', width: 1 } }
+        ]
     }, { responsive: true, displayModeBar: false });
 }
 

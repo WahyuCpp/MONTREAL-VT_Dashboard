@@ -416,19 +416,24 @@ async def get_database_records(
     machine_id: Optional[str] = None,
     fault_label: Optional[str] = None,
     source_file: Optional[str] = None,
+    table: str = Query("combined", pattern="^(combined|accelerometer|monitoring)$"),
 ):
-    """Retrieve newest stored records from database."""
+    """Retrieve newest stored records from separated database tables."""
     records = db_repo.get_latest_readings(
         limit=limit,
         machine_id=machine_id or None,
         fault_label=fault_label or None,
         source_file=source_file or None,
+        table=table,
     )
-    total = db_repo.get_total_count()
+    total = db_repo.get_total_count(table=table)
+    table_counts = db_repo.get_table_counts()
     status = get_db_status()
     return {
         "records": records,
         "total_count": total,
+        "table_counts": table_counts,
+        "table": table,
         "db_type": status["db_type"],
     }
 
@@ -440,13 +445,16 @@ async def get_database_metadata():
 
 
 @app.get("/api/database/export")
-async def export_database_csv(limit: int = 10000):
+async def export_database_csv(
+    limit: int = 10000,
+    table: str = Query("combined", pattern="^(combined|accelerometer|monitoring)$"),
+):
     """Export stored sensor records to downloadable CSV."""
     export_path = BASE_DIR / "data" / "MONTREAL_VT_export.csv"
-    db_repo.export_to_csv(export_path, limit=limit)
+    db_repo.export_to_csv(export_path, limit=limit, table=table)
     return FileResponse(
         path=str(export_path),
-        filename="MONTREAL_VT_sensor_readings.csv",
+        filename=f"MONTREAL_VT_{table}_readings.csv",
         media_type="text/csv",
     )
 

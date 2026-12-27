@@ -1,6 +1,8 @@
 # MONTREAL-VT
 
-**An IoT system using integrated sensor system to continuously monitor and classify faults on induction motor**
+**An IoT system using integrated sensor system to continuously monitor and classify faults on induction motor
+using Rule-Based Method based on ISO 20816 and ISO 13373, and Machine Learning method by implementing
+KNN and Decision Tree**
 
 ## Project Overview
 
@@ -12,7 +14,7 @@ Four machine learning approach are planned to be implemented on this project:
 
 - **Decision Tree:** Faults classification
 - **K-Nearest Neighbors (KNN):** Faults classification
-<!-- - **Linear Regression:** Models historical condition indicators to estimate degradation trends and remaining useful life. -->
+- **Linear Regression:** Models historical condition indicators to estimate degradation trends and remaining useful life.
 
 The project is currently **under active development**. 
 
@@ -29,7 +31,7 @@ The project is currently **under active development**.
 | Machine Learning Classification | Scikit-learn | KNN, Decision Tree |
 | Machine Learning Prediction | Scikit-learn | Linear Regression
 | Frontend | JavaScript, HTML, CSS, npm | Web interface and monitoring dashboard |
-| Backend | To be determined | Database access and application API |
+| Backend | FastAPI | SQLAlchemy |
 
 ## System Architecture
 
@@ -67,7 +69,7 @@ The proposed system follows a modular architecture:
                       |
                       v
                  WEB DASHBOARD
-                   npm / JS
+                   Plain HTML/CSS/JS
 ```
 
 
@@ -285,12 +287,12 @@ If the port list is empty, confirm Windows Device Manager shows a COM port for t
 | 1 | Data Cleaning | Completed |
 | 2 | MySQL Database Initialization | Completed |
 | 3 | Exploratory Data Analysis (EDA) | Completed |
-| 4 | Feature Engineering and Extraction | Testing |
-| 5 | KNN Fault Classification | Testing |
+| 4 | Feature Engineering and Extraction | Compleyed |
+| 5 | KNN Fault Classification | Completed |
 | 6 | Linear Regression for Degradation Prediction | Pending |
 | 7 | Embedded Firmware Development | Pending |
 | 8 | Frontend Development using npm | Testing |
-| 9 | Backend and Database Integration | Testing |
+| 9 | Backend and Database Integration | Compelted |
 | 10 | System Integration and Validation | Pending |
 
 ## Development Status
@@ -305,11 +307,11 @@ Completed work:
 - Database initialization.
 - Exploratory Data Analysis (EDA).
 - KNN classifier
+- Vibration severity trend bugfixes.
 
 Ongoing work:
 
 - Advanced fault frequency signature bugfixes.
-- Vibration severity trend bugfixes.
 - Temperature trend bugfixes.
 - Winding current trend bugfixes.
 

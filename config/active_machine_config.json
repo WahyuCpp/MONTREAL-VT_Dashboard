@@ -1,31 +1,26 @@
 {
-    "machine_id": "MOTOR_MODIFIED",
-    "machine_name": "Test Bench Benchmarking",
-    "rated_speed_rpm": 1200,
-    "actual_speed_rpm": 1210,
-    "rated_power_kw": 1.1,
-    "supply_frequency_hz": 50,
+    "machine_id": "MOTOR_001",
+    "machine_name": "MONTREAL-VT Induction Motor Test Bench",
+    "rated_power_kw": 0.75,
+    "rated_voltage_v": 230.0,
+    "rated_current_a": 3.2,
+    "rated_frequency_hz": 50.0,
+    "rated_speed_rpm": 1450,
+    "actual_speed_rpm": null,
     "number_of_poles": 4,
-    "rated_current_a": 4.5,
+    "supply_frequency_hz": 50,
     "bearing": {
-        "model": "6206",
-        "use_manual_frequencies": false,
-<<<<<<< Updated upstream
+        "model": "6205-2RS",
         "number_of_rolling_elements": 9,
-        "ball_diameter": 9.53,
-        "pitch_diameter": 46.0,
-        "contact_angle_deg": 0.0
-=======
-        "number_of_rolling_elements": 7,
-        "ball_diameter": 3.969,
-        "pitch_diameter": 15,
+        "ball_diameter": 7.94,
+        "pitch_diameter": 39.04,
         "contact_angle_deg": 0,
+        "use_manual_frequencies": false,
         "manual_bpfo": null,
         "manual_bpfi": null,
         "manual_bsf": null,
         "manual_ftf": null,
-        "envelope_filter_low_hz": 80,
+        "envelope_filter_low_hz": 100,
         "envelope_filter_high_hz": 450
->>>>>>> Stashed changes
     }
 }

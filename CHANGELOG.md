@@ -2,8 +2,16 @@
 
 Changes the project will be documented in this changelog.md
 
-## [Unreleased]
+## [01/01/2027]
 ### Added
+- Added monitoring services technical documentation in ./documentation/docs_monitoring
+    - 01_system_overview.ipynb
+    - 02_sensor_monitoring.ipynb
+    - 03_data_acquisition.ipynb
+    - 04_communication_monitoring.ipynb
+    - 05_dashboard_monitoring.ipynb
+    - 06_end_to_end_verification.ipynb
+    - Modified monitoring_utils.py in ./docs_monitoring so it configured for technical documentation.
 
 ## [27/12/2026]
 ### Added

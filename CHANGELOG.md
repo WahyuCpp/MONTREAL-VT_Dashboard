@@ -2,6 +2,9 @@
 
 Changes the project will be documented in this changelog.md
 
+## [Unreleased]
+### Added
+
 ## [27/12/2026]
 ### Added
 - Updated database schema and architecture

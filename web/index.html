@@ -6,7 +6,7 @@
     <title>MONTREAL-VT Motor Condition Monitoring - Dashboard</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
-    <link rel="stylesheet" href="./web/static/css/styles.css">
+    <link rel="stylesheet" href="../web/static/css/styles.css">
 </head>
 <body>
     <nav class="navbar navbar-expand-lg">
@@ -54,9 +54,12 @@
         function runPageScripts(pageName, template) {
             if (pageName === 'dashboard') {
                 const script = document.createElement('script');
-                script.src = './web/static/js/dashboard.js';
-                script.onload = () => document.dispatchEvent(new Event('DOMContentLoaded'));
-                script.onerror = () => showLoadError('Could not load web/static/js/dashboard.js.');
+                script.src = './static/js/dashboard.js';
+                script.onload = () => {
+                    document.dispatchEvent(new Event('DOMContentLoaded'));
+                    seedDashboardPreview();
+                };
+                script.onerror = () => showLoadError('Could not load ./static/js/dashboard.js.');
                 document.body.appendChild(script);
                 return;
             }
@@ -69,6 +72,107 @@
                 document.body.appendChild(script);
             }
             document.dispatchEvent(new Event('DOMContentLoaded'));
+        }
+
+        function seedDashboardPreview() {
+            if (typeof handleDataPacket !== 'function' || typeof updatePlots !== 'function') {
+                return;
+            }
+
+            const fs = 1500;
+            const n = 512;
+            const timeSeconds = [];
+            const accX = [];
+            const accY = [];
+            const accZ = [];
+            const filtered = [];
+            const envelope = [];
+
+            for (let i = 0; i < n; i += 1) {
+                const t = i / fs;
+                timeSeconds.push(Number(t.toFixed(4)));
+                const xVal = 0.85 * Math.sin(2 * Math.PI * 24.2 * t) + 0.35 * Math.sin(2 * Math.PI * 86.5 * t);
+                const yVal = 0.65 * Math.cos(2 * Math.PI * 24.2 * t) + 0.25 * Math.sin(2 * Math.PI * 48.4 * t);
+                const zVal = 9.81 + 0.45 * Math.sin(2 * Math.PI * 72.6 * t);
+                const carrier = Math.sin(2 * Math.PI * 260 * t);
+                const mod = 0.6 + 0.4 * Math.sin(2 * Math.PI * 86.5 * t);
+                accX.push(Number(xVal.toFixed(4)));
+                accY.push(Number(yVal.toFixed(4)));
+                accZ.push(Number(zVal.toFixed(4)));
+                filtered.push(Number((mod * carrier).toFixed(4)));
+                envelope.push(Number(Math.abs(mod).toFixed(4)));
+            }
+
+            const fftFreq = [];
+            const fftX = [];
+            const fftY = [];
+            const fftZ = [];
+            const envFreq = [];
+            const envMag = [];
+            for (let k = 0; k <= 250; k += 1) {
+                const f = k * 2;
+                fftFreq.push(f);
+                const peak1X = Math.exp(-Math.pow((f - 24.2) / 3, 2));
+                const peakBPFO = Math.exp(-Math.pow((f - 86.5) / 3, 2));
+                fftX.push(Number((0.05 + 0.85 * peak1X + 0.35 * peakBPFO).toFixed(4)));
+                fftY.push(Number((0.04 + 0.65 * peak1X + 0.15 * Math.exp(-Math.pow((f - 48.4) / 3, 2))).toFixed(4)));
+                fftZ.push(Number((0.03 + 0.45 * Math.exp(-Math.pow((f - 72.6) / 3, 2))).toFixed(4)));
+                envFreq.push(f);
+                envMag.push(Number((0.02 + 0.42 * peakBPFO + 0.18 * Math.exp(-Math.pow((f - 173) / 4, 2))).toFixed(4)));
+            }
+
+            const samplePacket = {
+                status: 'Analyzed',
+                sampling_rate: fs,
+                window_size: n,
+                frequency_resolution: 2.0,
+                nyquist_frequency: fs / 2,
+                fft_window_function: 'Hann',
+                latest_readings: { x: 0.42, y: -0.31, z: 9.84, current: 0.42, temperature: 43.2, rpm: 1450 },
+                rms: { a_rms_total: 0.82, v_rms_total: 1.18 },
+                condition: {
+                    machine_state: 'RUNNING',
+                    vibration_eval: { zone: 'Zone A', severity: 'Good', color: '#22c55e' }
+                },
+                ml_prediction: {
+                    condition_name: 'Healthy',
+                    predicted_label: 'A',
+                    confidence: 0.96,
+                    model_used: 'KNN',
+                    probabilities: { Healthy: 0.96, Misalignment: 0.03, Bearing: 0.01 }
+                },
+                waveform: { x: accX, y: accY, z: accZ },
+                fft: { frequency: fftFreq, x: fftX, y: fftY, z: fftZ },
+                bearing_frequencies: {
+                    fr: 24.17,
+                    shaft_frequency_hz: 24.17,
+                    bpfo: 86.5,
+                    bpfi: 131.0,
+                    bsf: 56.8,
+                    ftf: 9.6
+                },
+                electrical_frequencies: { line_freq: 50.0, pole_pass: 3.33 },
+                bearing_envelope_analysis: {
+                    status: 'evaluated',
+                    sampling_rate: fs,
+                    nyquist_frequency: fs / 2,
+                    filter_band: [100, 450],
+                    time_seconds: timeSeconds,
+                    filtered_signal: filtered,
+                    envelope,
+                    envelope_spectrum: { frequency: envFreq, magnitude: envMag }
+                }
+            };
+
+            const now = Date.now();
+            for (let i = 0; i < 12; i += 1) {
+                const ts = now - (11 - i) * 5000;
+                const vRms = 1.05 + 0.14 * Math.sin(i * 0.6);
+                const curr = 0.40 + 0.03 * Math.cos(i * 0.5);
+                const temp = 42.5 + i * 0.07;
+                updatePlots(samplePacket, vRms, curr, temp, ts);
+            }
+            handleDataPacket(samplePacket);
         }
 
         function showLoadError(message) {
@@ -88,7 +192,7 @@
             });
 
             try {
-                const response = await fetch(`./web/templates/${page.template}`);
+                const response = await fetch(`./templates/${page.template}`);
                 if (!response.ok) {
                     throw new Error(`Could not load ${page.template} (${response.status})`);
                 }
@@ -99,10 +203,19 @@
                     throw new Error(`Could not find the content block in ${page.template}.`);
                 }
 
-                contentTarget.innerHTML = content[1].replace(
-                    /\{\{\s*machine\.bearing\.model\s+if\s+machine\s+and\s+machine\.bearing\s+else\s+'6205-2RS'\s*\}\}/,
-                    '6205-2RS'
-                );
+                contentTarget.innerHTML = content[1]
+                    .replace(
+                        /\{\{\s*machine\.bearing\.model\s+if\s+machine\s+and\s+machine\.bearing\s+else\s+'6205-2RS'\s*\}\}/g,
+                        '6205-2RS'
+                    )
+                    .replace(
+                        /\{\{\s*machine\.bearing\.envelope_filter_low_hz\|default\(100\)\s+if\s+machine\s+and\s+machine\.bearing\s+else\s+100\s*\}\}/g,
+                        '100'
+                    )
+                    .replace(
+                        /\{\{\s*machine\.bearing\.envelope_filter_high_hz\|default\(450\)\s+if\s+machine\s+and\s+machine\.bearing\s+else\s+450\s*\}\}/g,
+                        '450'
+                    );
                 runPageScripts(pageName, template);
             } catch (error) {
                 showLoadError(error.message);
